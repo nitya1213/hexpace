@@ -45,6 +45,17 @@ def _float(payload: dict, key: str, errors: dict) -> float | None:
     return value
 
 
+def _whole_number(raw: Any) -> int:
+    """Parse a whole number; reject booleans and fractions instead of truncating them."""
+    if isinstance(raw, bool):
+        raise ValueError("boolean")
+    if isinstance(raw, float):
+        if not raw.is_integer():
+            raise ValueError("fraction")
+        return int(raw)
+    return int(raw)
+
+
 def validate_trip(payload: dict[str, Any], config: dict) -> TripRequest:
     q = config["data_quality"]
     bbox = q["bbox"]
@@ -71,7 +82,7 @@ def validate_trip(payload: dict[str, Any], config: dict) -> TripRequest:
 
     passengers = None
     try:
-        passengers = int(payload.get("passenger_count", 1))
+        passengers = _whole_number(payload.get("passenger_count", 1))
         if not q["passenger_count_min"] <= passengers <= q["passenger_count_max"]:
             errors["passenger_count"] = f"Must be between {q['passenger_count_min']} and {q['passenger_count_max']}."
     except (TypeError, ValueError):
@@ -79,7 +90,7 @@ def validate_trip(payload: dict[str, Any], config: dict) -> TripRequest:
 
     vendor = None
     try:
-        vendor = int(payload.get("vendor_id", 2))
+        vendor = _whole_number(payload.get("vendor_id", 2))
         if vendor not in (1, 2):
             errors["vendor_id"] = "Vendor must be 1 or 2."
     except (TypeError, ValueError):
