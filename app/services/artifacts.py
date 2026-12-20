@@ -73,5 +73,5 @@ class ArtifactService:
         rel = self.payload("figures").get(name)
         if not rel:
             return None
-        path = self.root / rel if not rel.startswith("/") else Path(rel)
+        path = self.root / rel
         return path if path.exists() else None
