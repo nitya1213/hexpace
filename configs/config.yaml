@@ -7,15 +7,8 @@ project:
 
 paths:
   raw_train: data/raw/train.csv
-  raw_test: data/raw/test.csv
   taxi_zones: data/external/taxi_zones/taxi_zones/taxi_zones.shp
-  processed_dir: data/processed
-  features_dir: data/features
   artifacts_dir: artifacts
-  models_dir: artifacts/models
-  metrics_dir: artifacts/metrics
-  visualizations_dir: artifacts/visualizations
-  app_payload_dir: artifacts/app
 
 # Set < 1.0 for quick development runs. Reported results always use 1.0.
 sample_fraction: 1.0

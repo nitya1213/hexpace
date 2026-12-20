@@ -34,7 +34,7 @@ KAGGLE_INSTRUCTIONS = (
     "Download the 'NYC Taxi Trip Duration' competition files from\n"
     "  https://www.kaggle.com/competitions/nyc-taxi-trip-duration/data\n"
     "(requires a Kaggle account and accepting the competition rules), then either:\n"
-    "  * place train.csv and test.csv in data/raw/, or\n"
+    "  * place train.csv in data/raw/, or\n"
     "  * place nyc-taxi-trip-duration.zip in the project root and run `python run.py setup-data`."
 )
 
@@ -53,18 +53,16 @@ def file_fingerprint(path: Path, n_bytes: int = 8_000_000) -> str:
 
 
 def load_raw_trips(config: Config, split: str = "train") -> pd.DataFrame:
-    path = config.path("raw_train" if split == "train" else "raw_test")
+    if split != "train":
+        raise ValueError("Only the labelled train split is used; Kaggle's test.csv has no durations.")
+    path = config.path("raw_train")
     if not path.exists():
         raise DatasetNotFoundError(KAGGLE_INSTRUCTIONS.format(path=path))
 
-    date_cols = ["pickup_datetime", "dropoff_datetime"] if split == "train" else ["pickup_datetime"]
-    dtypes = {k: v for k, v in RAW_DTYPES.items() if split == "train" or k != "trip_duration"}
-    df = pd.read_csv(path, dtype=dtypes, parse_dates=date_cols)
-
-    if split == "train":
-        missing = set(EXPECTED_TRAIN_COLUMNS) - set(df.columns)
-        if missing:
-            raise ValueError(f"Unexpected schema, missing columns: {sorted(missing)}")
+    df = pd.read_csv(path, dtype=RAW_DTYPES, parse_dates=["pickup_datetime", "dropoff_datetime"])
+    missing = set(EXPECTED_TRAIN_COLUMNS) - set(df.columns)
+    if missing:
+        raise ValueError(f"Unexpected schema, missing columns: {sorted(missing)}")
 
     frac = float(config.get("sample_fraction", 1.0))
     if frac < 1.0:
