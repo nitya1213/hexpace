@@ -17,10 +17,13 @@ import pandas as pd
 
 from src.data.loader import file_fingerprint, load_raw_trips
 from src.data.quality import run_quality_audit
-from src.evaluation.metrics import error_distribution, interval_metrics, regression_metrics
 from src.evaluation import reliability as REL
+from src.evaluation.metrics import error_distribution, interval_metrics, regression_metrics
 from src.explainability.shap_analysis import (
-    ShapExplainer, beeswarm_payload, global_importance, save_static_plots,
+    ShapExplainer,
+    beeswarm_payload,
+    global_importance,
+    save_static_plots,
 )
 from src.features import leakage as LEAK
 from src.features.pipeline import all_resolutions, build_base_frame, build_training_features, history_events

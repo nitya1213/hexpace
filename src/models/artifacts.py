@@ -73,7 +73,12 @@ def load_payload(artifacts_dir: Path, version: str, name: str) -> Any:
 
 
 def environment_info() -> dict:
-    import lightgbm, numpy, pandas, shap, sklearn, xgboost  # noqa: E401
+    import lightgbm  # noqa: E401
+    import numpy
+    import pandas
+    import shap
+    import sklearn
+    import xgboost
 
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT,

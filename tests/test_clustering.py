@@ -2,8 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from src.geospatial.clustering import (CLUSTER_FEATURES, choose_k, choose_zone_resolution, dbscan_sweep,
-                                       name_clusters)
+from src.geospatial.clustering import CLUSTER_FEATURES, choose_k, choose_zone_resolution, dbscan_sweep, name_clusters
 
 
 def _profiles(seed=0):

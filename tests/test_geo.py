@@ -1,8 +1,15 @@
 import numpy as np
 import pytest
 
-from src.features.geo import (bearing_deg, cell_to_str, grid_distance_km, haversine_km, latlng_to_cells,
-                              parent_cells, str_to_cell)
+from src.features.geo import (
+    bearing_deg,
+    cell_to_str,
+    grid_distance_km,
+    haversine_km,
+    latlng_to_cells,
+    parent_cells,
+    str_to_cell,
+)
 
 TIMES_SQ = (40.7580, -73.9855)
 JFK = (40.6413, -73.7781)

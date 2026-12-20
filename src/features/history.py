@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+
 @dataclass(frozen=True)
 class HistorySpec:
     name: str

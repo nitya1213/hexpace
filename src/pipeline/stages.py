@@ -10,7 +10,10 @@ from sklearn.cluster import KMeans
 from src.features.geo import cell_to_str
 from src.geospatial import clustering as C
 from src.geospatial.zones import (
-    borough_summary, cells_geodataframe, enrich_with_taxi_zones, zone_profiles,
+    borough_summary,
+    cells_geodataframe,
+    enrich_with_taxi_zones,
+    zone_profiles,
 )
 from src.utils.logging import get_logger
 
@@ -46,7 +49,7 @@ def zone_analysis(clean_frame: pd.DataFrame, cell_res: int, taxi_zones, config: 
     db_labels = db_best.get("labels", np.zeros(len(Z), dtype=int))
 
     cz["cluster"] = labels
-    cz["cluster_name"] = [names[l] for l in labels]
+    cz["cluster_name"] = [names[label] for label in labels]
     cz["dbscan_label"] = db_labels
     cz["atypical_zone"] = (db_labels == -1).astype(int)
     gdf = gdf.merge(cz[["cell", "cluster", "cluster_name", "dbscan_label", "atypical_zone"]], on="cell", how="left")
