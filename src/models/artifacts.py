@@ -48,7 +48,7 @@ class ArtifactRun:
         return write_json(obj, self.dir(kind) / f"{name}.json")
 
     def publish(self) -> None:
-        (self.root / "LATEST").write_text(self.version)
+        (self.root / "LATEST").write_text(self.version, encoding="utf-8")
 
 
 def new_run(config: Config) -> ArtifactRun:
@@ -60,7 +60,7 @@ def latest_version(artifacts_dir: Path) -> str | None:
     pointer = artifacts_dir / "LATEST"
     if not pointer.exists():
         return None
-    version = pointer.read_text().strip()
+    version = pointer.read_text(encoding="utf-8").strip()
     return version if (artifacts_dir / "models" / version).exists() else None
 
 

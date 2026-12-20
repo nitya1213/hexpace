@@ -43,7 +43,7 @@ def _deep_update(base: dict, overrides: dict) -> dict:
 
 def load_config(path: Path | str | None = None, overrides: dict | None = None) -> Config:
     config_path = Path(path) if path else DEFAULT_CONFIG_PATH
-    with open(config_path) as fh:
+    with open(config_path, encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
     if overrides:
         raw = _deep_update(copy.deepcopy(raw), overrides)

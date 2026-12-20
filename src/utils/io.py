@@ -31,13 +31,13 @@ def _to_serializable(obj: Any) -> Any:
 
 def write_json(obj: Any, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(_to_serializable(obj), fh, indent=2)
     return path
 
 
 def read_json(path: Path) -> Any:
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 

@@ -9,7 +9,7 @@ from app.services.artifacts import ArtifactService
 from src.utils.config import load_config
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
-CSS = re.sub(r"/\*.*?\*/", "", (STATIC / "css" / "app.css").read_text(), flags=re.S)  # comments stripped
+CSS = re.sub(r"/\*.*?\*/", "", (STATIC / "css" / "app.css").read_text(encoding="utf-8"), flags=re.S)  # comments stripped
 # Variables that describe layout/typography rather than colour, so the light theme need not redefine them.
 NON_COLOUR = re.compile(r"^--(font-|s\d+$|radius|sidebar$|ease$)")
 
@@ -47,7 +47,7 @@ def test_stylesheet_has_no_stray_dark_only_surfaces():
 
 
 def test_charts_read_theme_from_css_variables():
-    core = (STATIC / "js" / "core.js").read_text()
+    core = (STATIC / "js" / "core.js").read_text(encoding="utf-8")
     assert 'getAttribute("data-theme")' in core and "carto-positron" in core and "carto-darkmatter" in core
     assert 'css("--text")' in core
 
