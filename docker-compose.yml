@@ -1,0 +1,27 @@
+# docker compose up --wait   ->  http://127.0.0.1:5055
+services:
+  app:
+    image: ghcr.io/nitya1213/hexpace:latest
+    build: .
+    ports:
+      - "127.0.0.1:${MMI_PORT:-5055}:5055"
+    environment:
+      MMI_HOST: 0.0.0.0
+      MMI_PORT: "5055"
+      MMI_DEBUG: "0"
+    volumes:
+      # Serve the artifacts from this checkout (read-only), e.g. after retraining.
+      - ./artifacts:/app/artifacts:ro
+    extra_hosts:
+      # Lets the container reach services running on the host machine.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; exit(json.load(urllib.request.urlopen('http://127.0.0.1:5055/api/health', timeout=4))['status'] != 'ok')"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

@@ -3,12 +3,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/nitya1213/hexpace/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nitya1213/hexpace/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/nitya1213/hexpace/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nitya1213/hexpace?color=2dd4bf"></a>
   <img alt="Python 3.13" src="https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white">
   <img alt="Flask 3.1" src="https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white">
   <img alt="LightGBM 4.7" src="https://img.shields.io/badge/LightGBM-4.7-2dd4bf">
   <img alt="scikit-learn 1.6" src="https://img.shields.io/badge/scikit--learn-1.6-F7931E?logo=scikitlearn&logoColor=white">
   <img alt="H3 4.3" src="https://img.shields.io/badge/H3-4.3-3b82f6">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <a href="https://github.com/nitya1213/hexpace/pkgs/container/hexpace"><img alt="Docker image on GHCR" src="https://img.shields.io/badge/docker-ghcr.io%2Fnitya1213%2Fhexpace-2496ED?logo=docker&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -55,6 +58,7 @@ only reads versioned artifacts: every number on screen comes from the training p
   - [Temporal validation](#-temporal-validation)
   - [Calibrated reliability](#-calibrated-reliability)
   - [Mobility regimes](#-mobility-regimes)
+  - [Deployment and CI](#-deployment-and-ci)
 - [UI tour](#-ui-tour)
 - [Quick start](#-quick-start)
 - [API reference](#-api-reference)
@@ -150,6 +154,15 @@ Cluster names are generated from each centroid, and model error is overlaid afte
 | Fast-flow · Peak-sensitive | 74 | 8.7% |
 | Nightlife · Off-peak | 60 | 12.7% |
 
+### 🚢 Deployment and CI
+
+![Deployment: CI matrix, image publishing to GHCR, local and Docker runtimes](docs/images/deployment.png)
+
+Every push runs CI on Windows, Ubuntu and macOS: the real setup script, ruff, pytest, then the real launcher
+and the smoke test. A fifth job builds the Docker image, starts it with `docker compose up --wait` and runs
+the same smoke test against the container. Pushes to `main` and `v*` tags publish the image to GHCR.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## 💻 UI tour
 
 | Page | What it shows |
@@ -201,16 +214,29 @@ variables as the page, so the themes cannot drift apart.
 
 ## 🚀 Quick start
 
-| | Windows | macOS / Linux |
-|---|---|---|
-| Needs | [uv](https://docs.astral.sh/uv/getting-started/installation/) | [uv](https://docs.astral.sh/uv/getting-started/installation/); on macOS, `brew install libomp` if setup asks for it |
-| Setup | `.\setup.ps1` | `./setup.sh` |
-| Run | `.\run.ps1` | `./run.sh` |
-| Smoke test | `.venv\Scripts\python scripts\smoke_test.py` | `.venv/bin/python scripts/smoke_test.py` |
+| | Docker | Windows | macOS / Linux |
+|---|---|---|---|
+| Needs | Docker with Compose | [uv](https://docs.astral.sh/uv/getting-started/installation/) | [uv](https://docs.astral.sh/uv/getting-started/installation/); on macOS, `brew install libomp` if setup asks for it |
+| Setup | none (image from GHCR) | `.\setup.ps1` | `./setup.sh` |
+| Run | `docker compose up --wait` | `.\run.ps1` | `./run.sh` |
+| Smoke test | `python scripts/smoke_test.py` | `.venv\Scripts\python scripts\smoke_test.py` | `.venv/bin/python scripts/smoke_test.py` |
+| Best for | trying it without touching your Python | development on Windows | development on macOS / Linux |
 
 uv downloads Python 3.13 by itself if needed, so you don't have to install Python first. Wheels exist for
 every pinned package on Windows x64, Linux x86-64 and arm64, Intel Macs on macOS 13+ and Apple Silicon on
 macOS 14+, so nothing is compiled.
+
+**Docker**
+
+```bash
+git clone https://github.com/nitya1213/hexpace.git
+cd hexpace
+docker compose up --wait     # pulls ghcr.io/nitya1213/hexpace:latest (or builds it), waits for the healthcheck
+# open http://127.0.0.1:5055, stop with: docker compose down
+```
+
+Without a checkout: `docker run --rm -p 127.0.0.1:5055:5055 ghcr.io/nitya1213/hexpace:latest`.
+The container runs as a non-root user on a read-only filesystem, and compose mounts `./artifacts` read-only.
 
 **Windows (PowerShell)**
 
@@ -491,14 +517,18 @@ src/
 notebooks/           Seven executed analysis notebooks
 scripts/             Notebook builder, smoke test
 tests/               Unit and app tests
-docs/                Architecture, design decisions, diagrams, screenshots
+docs/                Architecture, design decisions, deployment, diagrams, screenshots
 run.py               CLI: setup-data | pipeline | serve
 setup.ps1, setup.sh  One-command setup
 run.ps1, run.sh      Start, wait for health, open the browser
+Dockerfile           CPU-only, non-root image from the same lock
+docker-compose.yml   Healthcheck, read-only artifacts volume, localhost-only port
+.github/workflows/   CI matrix + Docker check (ci.yml), GHCR image publishing (publish.yml)
 requirements.in      Direct dependencies; requirements.txt is the universal lock
 ```
 
-More detail: [architecture](docs/ARCHITECTURE.md) · [design decisions](docs/DESIGN_DECISIONS.md).
+More detail: [architecture](docs/ARCHITECTURE.md) · [design decisions](docs/DESIGN_DECISIONS.md) ·
+[deployment](docs/DEPLOYMENT.md).
 
 ## 🚧 Limitations
 

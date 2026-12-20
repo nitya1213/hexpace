@@ -83,3 +83,4 @@ Command-line options win over `.env`.
 ## Related
 
 - [Design decisions](DESIGN_DECISIONS.md): why it is built this way.
+- [Deployment](DEPLOYMENT.md): local scripts, Docker, GHCR images and CI.

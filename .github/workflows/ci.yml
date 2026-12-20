@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.14.0"
+
+      - name: Install OpenMP (macOS)
+        if: runner.os == 'macOS'
+        run: brew list libomp >/dev/null 2>&1 || brew install libomp
+
+      - name: Setup (setup.sh)
+        if: runner.os != 'Windows'
+        run: ./setup.sh
+
+      - name: Setup (setup.ps1)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./setup.ps1
+
+      - name: Lint
+        shell: bash
+        run: |
+          py=.venv/bin/python; [ -x "$py" ] || py=.venv/Scripts/python.exe
+          "$py" -m ruff check .
+          "$py" -m ruff format --check .
+
+      - name: Tests
+        shell: bash
+        run: |
+          py=.venv/bin/python; [ -x "$py" ] || py=.venv/Scripts/python.exe
+          "$py" -m pytest -q
+
+      - name: Launch (run.sh) and smoke test
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p logs
+          ./run.sh --no-browser > logs/run.log 2>&1 &
+          launcher=$!
+          for _ in $(seq 180); do
+            grep -q "==> Ready" logs/run.log && break
+            kill -0 "$launcher" 2>/dev/null || { echo "launcher exited early"; exit 1; }
+            sleep 1
+          done
+          grep -q "==> Ready" logs/run.log
+          .venv/bin/python scripts/smoke_test.py
+          kill -TERM "$launcher"
+          wait "$launcher" || true
+          sleep 2
+          if pgrep -f "run.py serve"; then echo "server still running after the launcher stopped"; exit 1; fi
+
+      - name: Launch (run.ps1) and smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          $p = Start-Process pwsh -ArgumentList '-NoProfile', '-File', 'run.ps1', '-NoBrowser' -PassThru `
+            -RedirectStandardOutput logs/run.log -RedirectStandardError logs/run.err.log
+          $ready = $false
+          for ($i = 0; $i -lt 180 -and -not $ready; $i++) {
+            if ($p.HasExited) { throw "launcher exited early" }
+            Start-Sleep -Seconds 1
+            $ready = Select-String -Path logs/run.log -Pattern '==> Ready' -Quiet
+          }
+          if (-not $ready) { throw "launcher did not report Ready" }
+          .venv\Scripts\python scripts\smoke_test.py
+          $code = $LASTEXITCODE
+          taskkill /T /F /PID $p.Id | Out-Null  # Ctrl+C cannot be sent to a detached process; stop the tree
+          exit $code
+
+      - name: Show logs on failure
+        if: failure()
+        shell: bash
+        run: for f in logs/*.log; do [ -f "$f" ] && { echo "::group::$f"; cat "$f"; echo "::endgroup::"; }; done; true
+
+  docker:
+    name: docker compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and start (compose up --wait)
+        run: docker compose up --build --detach --wait --wait-timeout 300
+
+      - name: Smoke test against the container
+        run: python3 scripts/smoke_test.py
+
+      - name: Check the container runs as non-root
+        run: test "$(docker compose exec -T app id -u)" != "0"
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose ps; docker compose logs
+
+      - name: Stop
+        if: always()
+        run: docker compose down

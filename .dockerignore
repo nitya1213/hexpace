@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies is needed; keep the build context small.
+*
+!requirements.txt
+!run.py
+!configs/
+!src/
+!app/
+!artifacts/
+**/__pycache__
+**/*.py[cod]
