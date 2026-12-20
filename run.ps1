@@ -16,6 +16,10 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\run.ps1 -Port 8080
+.NOTES
+  @file run.ps1
+  @brief Windows launcher: start, health-check, open browser, stop on Ctrl+C.
+  @author nitya
 #>
 param(
     [int]$Port = 0,

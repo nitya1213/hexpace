@@ -1,3 +1,8 @@
+{#
+  @file app/templates/docs.html
+  @brief Documentation page: methodology, validation design and limitations, filled from the artifacts.
+  @author nitya
+-#}
 {% extends "base.html" %}
 {% block title %}Documentation{% endblock %}
 {% macro pct(v, d=1) %}{{ ("%." ~ d ~ "f")|format(v * 100) }}%{% endmacro %}

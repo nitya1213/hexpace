@@ -1,4 +1,11 @@
-"""Strict validation of trip requests. Invalid input never reaches the model."""
+"""!
+@file app/services/validation.py
+@brief Strict validation of trip requests. Invalid input never reaches the model.
+
+All fields are checked and every problem is reported at once, keyed by field name.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -11,6 +18,16 @@ from src.features.geo import haversine_km
 
 @dataclass
 class TripRequest:
+    """!
+    @brief A validated trip request.
+    @par Fields
+    - `pickup_lat`, `pickup_lon`: pickup coordinates (degrees, inside the NYC bounding box).
+    - `dropoff_lat`, `dropoff_lon`: drop-off coordinates (degrees, inside the NYC bounding box).
+    - `pickup_datetime`: pickup time (naive local time).
+    - `passenger_count`: number of passengers.
+    - `vendor_id`: taxi vendor, 1 or 2.
+    """
+
     pickup_lat: float
     pickup_lon: float
     dropoff_lat: float
@@ -21,16 +38,41 @@ class TripRequest:
 
     @property
     def distance_km(self) -> float:
+        """!
+        @brief Great-circle (haversine) distance between pickup and drop-off.
+        @return Distance in kilometres.
+        @throws None.
+        """
         return float(haversine_km(self.pickup_lat, self.pickup_lon, self.dropoff_lat, self.dropoff_lon))
 
 
 class ValidationError(ValueError):
+    """!
+    @brief Raised by `validate_trip` when one or more fields are invalid.
+    @par Fields
+    - `errors`: dict mapping each invalid field name to a readable message.
+    """
+
     def __init__(self, errors: dict[str, str]):
+        """!
+        @brief Store the field errors; the exception message joins them as `field: message; ...`.
+        @param errors Field name to error message.
+        @throws None.
+        """
         super().__init__("; ".join(f"{k}: {v}" for k, v in errors.items()))
         self.errors = errors
 
 
 def _float(payload: dict, key: str, errors: dict) -> float | None:
+    """!
+    @brief Read a required finite number from the payload, recording any problem in `errors`.
+    @param payload Request body.
+    @param key Field to read.
+    @param errors Error dict; on failure `errors[key]` is set to "Required.", "Must be a number."
+           or "Must be a finite number.".
+    @return The value as a float, or None when it is missing, blank, not numeric, NaN or infinite.
+    @throws None.
+    """
     raw = payload.get(key)
     if raw is None or str(raw).strip() == "":
         errors[key] = "Required."
@@ -47,7 +89,16 @@ def _float(payload: dict, key: str, errors: dict) -> float | None:
 
 
 def _whole_number(raw: Any) -> int:
-    """Parse a whole number; reject booleans and fractions instead of truncating them."""
+    """!
+    @brief Parse a whole number; reject booleans and fractions instead of truncating them.
+
+    Floats such as `3.0` are accepted; strings go through `int()`, so `"3"` is accepted and
+    `"2.9"` is rejected.
+    @param raw Value from the request body.
+    @return The value as an int.
+    @throws ValueError If `raw` is a boolean, a non-integer float or a string that is not an integer.
+    @throws TypeError If `raw` cannot be converted with `int()` (for example None or a list).
+    """
     if isinstance(raw, bool):
         raise ValueError("boolean")
     if isinstance(raw, float):
@@ -58,6 +109,23 @@ def _whole_number(raw: Any) -> int:
 
 
 def validate_trip(payload: dict[str, Any], config: dict) -> TripRequest:
+    """!
+    @brief Validate a trip request body and build a `TripRequest`.
+
+    Checks, using the `data_quality` section of the config:
+    - the four coordinates are finite numbers inside `bbox`;
+    - `pickup_datetime` matches `YYYY-MM-DDTHH:MM` or `YYYY-MM-DD HH:MM`, optionally with seconds;
+    - `passenger_count` (default 1) is a whole number in
+      [`passenger_count_min`, `passenger_count_max`];
+    - `vendor_id` (default 2) is 1 or 2;
+    - when everything else is valid, pickup and drop-off are at least `min_distance_km` apart
+      (reported on `dropoff_lat`).
+    @param payload Request body (JSON object).
+    @param config Project configuration.
+    @return The validated `TripRequest`.
+    @throws ValidationError If any field is invalid; `errors` lists every invalid field.
+    @throws KeyError If the config lacks a required `data_quality` entry.
+    """
     q = config["data_quality"]
     bbox = q["bbox"]
     errors: dict[str, str] = {}

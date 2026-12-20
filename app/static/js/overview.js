@@ -1,3 +1,13 @@
+/**
+ * @file app/static/js/overview.js
+ * @brief Overview page: headline instruments, insights, hour-by-weekday heatmap, daily volume,
+ *        duration histogram, data-quality waterfall and the Mobility Network Map.
+ *
+ * Loads `/api/overview`, then `/api/zones`, `/api/zones/geojson` and `/api/routes` for the map. A
+ * failed overview request shows an error in `#instruments`; a failed map load shows one over the map.
+ *
+ * @author nitya
+ */
 (async function () {
   "use strict";
   const { api, fmt, $, el, plot, C, escapeHtml, showError, segmented, SCALES, gradientCss } = window.MMI;
@@ -46,6 +56,12 @@
     median_duration_s: { title: "min", scale: SCALES.duration, f: (v) => fmt.min(v), tr: (v) => v / 60 },
     median_speed_kmh: { title: "km/h", scale: SCALES.duration, f: (v) => fmt.num(v, 1) },
   };
+  /**
+   * @brief Draw the hour-by-weekday heatmap for one metric.
+   * @param metric Key of `heatCfg`: `trips`, `median_duration_s` (shown in minutes) or `median_speed_kmh`.
+   * @return None.
+   * @throws None.
+   */
   function drawHeat(metric) {
     const cfg = heatCfg[metric];
     const z = hm[metric].map((row) => row.map((v) => (v == null ? null : cfg.tr ? cfg.tr(v) : v)));

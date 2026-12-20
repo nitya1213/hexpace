@@ -1,4 +1,13 @@
-"""End-to-end feature construction for training and for single-trip serving."""
+"""!
+@file src/features/pipeline.py
+@brief End-to-end feature construction for training and for single-trip serving.
+
+`BASE_FEATURES` lists the request-time model features; history features are added per
+`HistorySpec`. `HOUR_BAND_HOURS` is the width of the time bands used by the
+`pickup_zone_hourband` history.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -51,6 +60,17 @@ HOUR_BAND_HOURS = 3
 
 
 def history_specs(cell_res: int, route_res: int) -> list[HistorySpec]:
+    """!
+    @brief History feature families used by the model.
+
+    Pickup zone and drop-off zone (mean log duration and log speed), route between
+    pickup and drop-off cells at the coarser route resolution (also the std of log
+    duration), and pickup zone by 3-hour time band (mean log speed).
+    @param cell_res H3 resolution of the zone cells.
+    @param route_res H3 resolution of the route endpoints.
+    @return The four `HistorySpec` objects.
+    @throws None.
+    """
     pc, dc = f"pickup_h3_r{cell_res}", f"dropoff_h3_r{cell_res}"
     pr, dr = f"pickup_h3_r{route_res}", f"dropoff_h3_r{route_res}"
     return [
@@ -62,6 +82,13 @@ def history_specs(cell_res: int, route_res: int) -> list[HistorySpec]:
 
 
 def feature_columns(cell_res: int, route_res: int) -> list[str]:
+    """!
+    @brief Full ordered list of model feature columns.
+    @param cell_res H3 resolution of the zone cells.
+    @param route_res H3 resolution of the route endpoints.
+    @return `BASE_FEATURES` followed by every history feature name.
+    @throws None.
+    """
     cols = list(BASE_FEATURES)
     for spec in history_specs(cell_res, route_res):
         cols += spec.feature_names()
@@ -69,7 +96,19 @@ def feature_columns(cell_res: int, route_res: int) -> list[str]:
 
 
 def build_base_frame(df: pd.DataFrame, config: dict, resolutions: list[int]) -> pd.DataFrame:
-    """Row-level features that depend only on the trip request (pickup-time information)."""
+    """!
+    @brief Row-level features that depend only on the trip request (pickup-time information).
+
+    Concatenates the request columns, geometric and temporal features and H3 cells, then
+    adds `hour_band` (pickup hour in `HOUR_BAND_HOURS`-hour bands) and `query_date`
+    (pickup date) for the history lookups.
+    @param df Trips or requests with `vendor_id`, `passenger_count`, coordinates and
+           `pickup_datetime`.
+    @param config Configuration with a `features` section.
+    @param resolutions H3 resolutions to materialise.
+    @return Feature frame on `df`'s index.
+    @throws KeyError If a required column or config entry is missing.
+    """
     geo = add_geometric_features(df, config)
     tmp = add_temporal_features(df["pickup_datetime"], config)
     cells = add_h3_cells(df, resolutions)
@@ -89,7 +128,16 @@ def build_base_frame(df: pd.DataFrame, config: dict, resolutions: list[int]) -> 
 
 
 def history_events(base: pd.DataFrame, trips: pd.DataFrame) -> pd.DataFrame:
-    """Label-bearing events for the feature store: one row per completed (clean) trip."""
+    """!
+    @brief Label-bearing events for the feature store: one row per completed (clean) trip.
+
+    Adds `available_date` (drop-off date), `log_duration` (`log1p` of the duration in
+    seconds) and `log_speed` (log of haversine km per hour) to the base rows.
+    @param base Base feature rows of the trips, aligned by index with `trips`.
+    @param trips Trips with `trip_duration` and `dropoff_datetime`.
+    @return `base` with the three event columns added.
+    @throws KeyError If a required column is missing.
+    """
     hours = trips["trip_duration"] / 3600.0
     return base.assign(
         available_date=trips["dropoff_datetime"].dt.normalize(),
@@ -100,6 +148,16 @@ def history_events(base: pd.DataFrame, trips: pd.DataFrame) -> pd.DataFrame:
 
 @dataclass
 class FeatureSet:
+    """!
+    @brief Training features together with the fitted history that produced them.
+    @par Fields
+    - `frame`: base frame plus history features, one row per input row.
+    - `feature_cols`: ordered model feature columns.
+    - `history`: fitted `PointInTimeHistory` (used later for the serving snapshot).
+    - `cell_res`: H3 resolution of the zone cells.
+    - `route_res`: H3 resolution of the route endpoints.
+    """
+
     frame: pd.DataFrame
     feature_cols: list[str]
     history: PointInTimeHistory
@@ -114,10 +172,21 @@ def build_training_features(
     config: dict,
     cell_res: int,
 ) -> FeatureSet:
-    """Attach point-in-time history features to every row of ``base``.
+    """!
+    @brief Attach point-in-time history features to every row of `base`.
 
     History is fitted on clean (label-validated) trips only, but queried for all rows,
     so input-valid rows excluded by label rules can still be scored for robustness checks.
+    The route resolution is `cell_res - features.h3.route_resolution_offset`; window, lag
+    and smoothing come from `features.history`.
+    @param base Base frame (see `build_base_frame`) for all rows.
+    @param clean_trips Clean trips, in the same order as the rows of `base` selected by
+           `clean_mask`.
+    @param clean_mask Boolean mask over `base` rows marking the clean trips.
+    @param config Configuration with a `features` section.
+    @param cell_res H3 resolution of the zone cells.
+    @return A `FeatureSet` with the combined frame, feature columns and fitted history.
+    @throws KeyError If a required column or config entry is missing.
     """
     route_res = cell_res - config["features"]["h3"]["route_resolution_offset"]
     h = config["features"]["history"]
@@ -132,17 +201,29 @@ def build_training_features(
 
 
 def all_resolutions(config: dict) -> list[int]:
-    """Every H3 resolution materialised in training; coarser cells are parents of the finest."""
+    """!
+    @brief Every H3 resolution materialised in training; coarser cells are parents of the finest.
+    @param config Configuration with `features.h3.candidate_resolutions` and
+           `features.h3.route_resolution_offset`.
+    @return Sorted union of the candidate resolutions and their route resolutions.
+    @throws KeyError If a config entry is missing.
+    """
     h3cfg = config["features"]["h3"]
     cand = list(h3cfg["candidate_resolutions"])
     return sorted(set(cand) | {r - h3cfg["route_resolution_offset"] for r in cand})
 
 
 def build_request_features(request: pd.DataFrame, config: dict, snapshot: dict) -> pd.DataFrame:
-    """Features for ad-hoc requests (web app) using a frozen history snapshot.
+    """!
+    @brief Features for ad-hoc requests (web app) using a frozen history snapshot.
 
     Uses the same resolution set as training so parent-derived cells match exactly.
     The returned frame also carries the H3 cell columns for zone/route lookups.
+    @param request Trip requests with the columns `build_base_frame` needs.
+    @param config Configuration with a `features` section.
+    @param snapshot Output of `PointInTimeHistory.snapshot`.
+    @return Base features plus history features, on `request`'s index.
+    @throws KeyError If a required column or config entry is missing.
     """
     base = build_base_frame(request, config, all_resolutions(config))
     return pd.concat([base, lookup_snapshot(snapshot, base)], axis=1)

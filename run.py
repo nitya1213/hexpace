@@ -1,11 +1,17 @@
-"""Command-line entry point.
+"""!
+@file run.py
+@brief Command-line entry point.
 
+@code
     python run.py setup-data            # unpack nyc-taxi-trip-duration.zip into data/raw/
     python run.py pipeline              # train, evaluate and publish a new artifact version
     python run.py pipeline --sample 0.1 # quick development run on a 10% sample
     python run.py serve [--port 5055]   # launch the web application
+@endcode
 
-`serve` reads its defaults from MMI_HOST, MMI_PORT and MMI_DEBUG (see .env.example).
+`serve` reads its defaults from `MMI_HOST`, `MMI_PORT` and `MMI_DEBUG` (see `.env.example`).
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -27,6 +33,15 @@ warnings.filterwarnings("ignore", message=r".*encountered in matmul", category=R
 
 
 def setup_data(args: argparse.Namespace) -> None:
+    """!
+    @brief Unpack the Kaggle archive into `data/raw/`, then fetch the taxi-zone shapefile.
+
+    Nested `.zip` members (such as `train.zip`) are extracted; other members are written as is.
+    @param args Parsed arguments; `args.archive` is the archive path relative to the project root.
+    @return None.
+    @throws SystemExit If the archive does not exist.
+    @throws zipfile.BadZipFile If the archive or a nested zip is corrupt.
+    """
     archive = PROJECT_ROOT / args.archive
     raw_dir = PROJECT_ROOT / "data" / "raw"
     if not archive.exists():
@@ -51,7 +66,14 @@ TAXI_ZONES_URL = "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip"
 
 
 def fetch_taxi_zones() -> None:
-    """Download the public NYC TLC taxi-zone shapefile (used only to name/group H3 cells)."""
+    """!
+    @brief Download the public NYC TLC taxi-zone shapefile (used only to name/group H3 cells).
+
+    Does nothing if the shapefile configured as `paths.taxi_zones` already exists. Network
+    errors are logged as a warning and the pipeline then labels zones by H3 index only.
+    @return None.
+    @throws zipfile.BadZipFile If the downloaded file is not a valid zip archive.
+    """
     shp = load_config().path("taxi_zones")
     if shp.exists():
         return
@@ -74,6 +96,13 @@ def fetch_taxi_zones() -> None:
 
 
 def pipeline(args: argparse.Namespace) -> None:
+    """!
+    @brief Run the training pipeline (`run.py pipeline`) and log the published version.
+    @param args Parsed arguments: `args.config` (config path or `None` for the default) and
+           `args.sample` (optional sample fraction override).
+    @return None.
+    @throws RuntimeError If the pipeline's leakage audit fails.
+    """
     from src.pipeline.train_pipeline import run_pipeline
 
     overrides = {"sample_fraction": args.sample} if args.sample else None
@@ -82,12 +111,23 @@ def pipeline(args: argparse.Namespace) -> None:
 
 
 def serve(args: argparse.Namespace) -> None:
+    """!
+    @brief Start the Flask web application (`run.py serve`).
+    @param args Parsed arguments `host`, `port` and `debug`.
+    @return None.
+    @throws OSError If the port cannot be bound.
+    """
     from app.app import create_app
 
     create_app().run(host=args.host, port=args.port, debug=args.debug, load_dotenv=False)
 
 
 def main() -> None:
+    """!
+    @brief Parse the command line and dispatch to `setup_data`, `pipeline` or `serve`.
+    @return None.
+    @throws SystemExit On invalid arguments or a missing sub-command.
+    """
     parser = argparse.ArgumentParser(description="Marketplace Mobility Intelligence")
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -1,12 +1,18 @@
-"""End-to-end smoke test against a running instance of the web app.
+"""!
+@file scripts/smoke_test.py
+@brief End-to-end smoke test against a running instance of the web app.
 
+@code
     python scripts/smoke_test.py                        # http://127.0.0.1:$MMI_PORT (default 5055)
     python scripts/smoke_test.py --base http://127.0.0.1:8080
+@endcode
 
 Checks every page and JSON endpoint, a prediction built from the app's own example trips,
 input validation and error handling. Uses only the standard library. The app is read-only;
 the test also confirms that the served artifact version and, when run from the project
-folder, the files under artifacts/ are unchanged afterwards. Exits non-zero on any failure.
+folder, the files under `artifacts/` are unchanged afterwards. Exits non-zero on any failure.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -45,6 +51,18 @@ TRIP_KEYS = (
 def request(
     base: str, path: str, body: dict | None = None, raw: bytes | None = None, content_type: str = "application/json"
 ) -> tuple[int, bytes]:
+    """!
+    @brief Send a GET (no body) or POST (with body) request and return status and raw response.
+
+    HTTP error responses are returned like successful ones instead of raising.
+    @param base Base URL without a trailing slash.
+    @param path Request path appended to `base`.
+    @param body Optional dict sent as a JSON body.
+    @param raw Optional raw body bytes; takes precedence over `body`.
+    @param content_type `Content-Type` header used when a body is sent.
+    @return `(status_code, response_bytes)`.
+    @throws urllib.error.URLError If the server cannot be reached.
+    """
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     req = urllib.request.Request(base + path, data=data, headers={"Content-Type": content_type} if data else {})
     try:
@@ -55,6 +73,12 @@ def request(
 
 
 def artifact_state() -> dict[str, tuple[int, int]]:
+    """!
+    @brief Snapshot of every file under `artifacts/` for change detection.
+    @return Mapping of path relative to `artifacts/` to `(size_bytes, mtime_ns)`; empty if the
+            folder does not exist.
+    @throws None.
+    """
     root = ROOT / "artifacts"
     return (
         {
@@ -68,6 +92,14 @@ def artifact_state() -> dict[str, tuple[int, int]]:
 
 
 def main() -> int:
+    """!
+    @brief Run all smoke checks against the app and print a PASS/FAIL line per check.
+
+    Stops early if `/api/health` is not ok.
+    @return 0 if every check passed, otherwise 1.
+    @throws urllib.error.URLError If the server cannot be reached.
+    @throws json.JSONDecodeError If an endpoint returns a body that is not JSON where JSON is expected.
+    """
     parser = argparse.ArgumentParser(description="Smoke test for a running web app.")
     parser.add_argument("--base", default=f"http://127.0.0.1:{os.environ.get('MMI_PORT', '5055')}")
     base = parser.parse_args().base.rstrip("/")
@@ -75,6 +107,14 @@ def main() -> int:
     failures: list[str] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:
+        """!
+        @brief Print the result of one check and record it as a failure if it did not pass.
+        @param name Check description.
+        @param ok Whether the check passed.
+        @param detail Extra information printed only on failure.
+        @return None.
+        @throws None.
+        """
         print(f"  {'PASS' if ok else 'FAIL'}  {name}{'  ' + detail if detail and not ok else ''}")
         if not ok:
             failures.append(name)

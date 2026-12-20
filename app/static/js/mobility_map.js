@@ -1,8 +1,24 @@
-/* Mobility Network Map: H3 hex layers + route overlay + legend + zone inspector. */
+/**
+ * @file app/static/js/mobility_map.js
+ * @brief Mobility Network Map: H3 hexagon layers, route overlay, legend and zone inspector.
+ *
+ * Exports `window.MobilityMap` (the map class) and `window.MOBILITY_LAYERS` (the layer catalogue).
+ * Used by the Overview and Zones pages.
+ *
+ * @author nitya
+ */
 (function (global) {
   "use strict";
   const { C, CLUSTER_COLORS, SCALES, fmt, $, escapeHtml, gradientCss } = global.MMI;
 
+  /**
+   * @brief Catalogue of map layers keyed by layer id.
+   *
+   * Each entry has a `label`, a zone `field`, a `desc`, and either `categorical: true` (clusters) or a
+   * sequential `scale` with a `unit` and a value formatter `fmtv`. Optional flags: `log` (colour by
+   * `log10` of the value), `transform` (e.g. seconds to minutes) and `diverging` (symmetric range
+   * around zero).
+   */
   const LAYERS = {
     pickups: { label: "Pickup activity", field: "trips", scale: SCALES.activity, log: true, unit: "pickups (Jan–Jun)",
       desc: "Trips originating in each zone, log scale.", fmtv: fmt.compact },
@@ -22,7 +38,19 @@
       unit: "mean P90 / P50", desc: "How much wider the conservative estimate is than the median (forecast spread, not congestion).", fmtv: (v) => fmt.num(v, 2) },
   };
 
+  /**
+   * @brief Interactive Plotly map of H3 zones with switchable layers, filters, a route overlay and a
+   *        hover/click zone inspector.
+   */
   class MobilityMap {
+    /**
+     * @brief Create the map (nothing is drawn until `render`).
+     * @param opts Options: `node` (map element), `legend` and `inspector` (optional elements), `zones`
+     *        (the `/api/zones` payload), `geojson`, optional `routes` (the `/api/routes` payload),
+     *        `layer` (default `pickups`), `showRoutes`, `onSelect` (called with the clicked zone) and `zoom`.
+     * @return None.
+     * @throws TypeError If `opts.zones` is missing.
+     */
     constructor(opts) {
       this.node = opts.node;
       this.legendNode = opts.legend;
@@ -40,12 +68,24 @@
       this.zoom = opts.zoom;
     }
 
+    /**
+     * @brief Zones passing the current borough and cluster filters.
+     * @return Array of zone rows.
+     * @throws None.
+     */
     visibleZones() {
       return this.zones.filter((z) =>
         (this.filter.borough === "all" || z.borough === this.filter.borough) &&
         (!this.filter.clusters || this.filter.clusters.has(z.cluster)));
     }
 
+    /**
+     * @brief Colour values for a layer: the field value, transformed and log10-scaled if the layer asks for it.
+     * @param cfg Layer config from `LAYERS`.
+     * @param zs Zone rows.
+     * @return One value per zone (`null` where the field is missing).
+     * @throws None.
+     */
     _values(cfg, zs) {
       return zs.map((z) => {
         let v = z[cfg.field];
@@ -55,6 +95,13 @@
       });
     }
 
+    /**
+     * @brief Stepped colour scale for the cluster layer: one flat band per cluster plus a first band for
+     *        unclustered zones (cluster -1, drawn as value 0).
+     * @param k Number of clusters.
+     * @return Plotly colour scale with `k + 1` equal bands.
+     * @throws None.
+     */
     _clusterScale(k) {
       const n = k + 1, scale = [];
       const colors = [C.unclustered, ...Array.from({ length: k }, (_, i) => CLUSTER_COLORS[i % CLUSTER_COLORS.length])];
@@ -62,6 +109,15 @@
       return scale;
     }
 
+    /**
+     * @brief Build all traces for the current state: the hexagon layer, the optional route overlay
+     *        (busiest routes binned by P90/P50) and an outline around the pinned zone.
+     *
+     * For continuous layers this also stores the colour range in `this._range` for the legend.
+     *
+     * @return Array of Plotly traces.
+     * @throws None.
+     */
     traces() {
       const cfg = LAYERS[this.layer];
       let zs = this.visibleZones();
@@ -103,6 +159,15 @@
       return traces;
     }
 
+    /**
+     * @brief Draw or update the map, keeping the user's viewport, and refresh the legend.
+     *
+     * On the first call it binds Plotly events: relayout remembers the viewport, hover inspects a zone
+     * (unless one is pinned), click pins/unpins a zone, re-renders and calls `onSelect`.
+     *
+     * @return None.
+     * @throws None.
+     */
     render() {
       const lay = global.MMI.mapLayout(this.zoom ? { map: { zoom: this.zoom } } : {});
       if (this._viewport) lay.map = { ...lay.map, ...this._viewport };
@@ -125,10 +190,34 @@
       this.renderLegend();
     }
 
+    /**
+     * @brief Switch the displayed layer and re-render.
+     * @param key Layer id from `LAYERS`.
+     * @return None.
+     * @throws None.
+     */
     setLayer(key) { this.layer = key; this.render(); }
+    /**
+     * @brief Show or hide the route overlay and re-render.
+     * @param on Whether routes are shown.
+     * @return None.
+     * @throws None.
+     */
     setRoutes(on) { this.showRoutes = on; this.render(); }
+    /**
+     * @brief Merge filter changes and re-render.
+     * @param f Partial filter: `borough` (`all` or a borough name) and/or `clusters` (a `Set` of cluster ids, or `null` for all).
+     * @return None.
+     * @throws None.
+     */
     setFilter(f) { this.filter = { ...this.filter, ...f }; this.render(); }
 
+    /**
+     * @brief Fill the legend element: title, description, then cluster swatches or a gradient bar with
+     *        min/max labels, plus a note when routes are shown.
+     * @return None.
+     * @throws None.
+     */
     renderLegend() {
       if (!this.legendNode) return;
       const cfg = LAYERS[this.layer];
@@ -139,6 +228,12 @@
           `<div class="legend-cat"><i style="background:${C.unclustered}"></i>Below clustering threshold</div></div>`;
       } else {
         const [lo, hi] = this._range || [0, 1];
+        /*
+         * @brief Format a colour-range endpoint, undoing the log10 scaling for log layers.
+         * @param v Range endpoint in colour-value space.
+         * @return Display string.
+         * @throws None.
+         */
         const show = (v) => cfg.log ? fmt.compact(Math.pow(10, v)) : cfg.fmtv(v);
         html += `<div class="legend-bar" style="background:${gradientCss(cfg.scale)}"></div>
                  <div class="legend-scale"><span>${show(lo)}</span><span>${cfg.unit}</span><span>${show(hi)}</span></div>`;
@@ -149,6 +244,12 @@
       this.legendNode.innerHTML = html;
     }
 
+    /**
+     * @brief Show a zone's profile (activity, duration, pace, cluster and June model error) in the inspector panel.
+     * @param id H3 index of the zone; unknown ids are ignored.
+     * @return None.
+     * @throws None.
+     */
     inspect(id) {
       if (!this.inspectorNode) return;
       const z = this.byId[id];

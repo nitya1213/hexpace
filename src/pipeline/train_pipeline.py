@@ -1,11 +1,17 @@
-"""End-to-end, reproducible training pipeline.
+"""!
+@file src/pipeline/train_pipeline.py
+@brief End-to-end, reproducible training pipeline.
 
+@code
     python run.py pipeline
+@endcode
 
 Stages: data quality -> features -> H3 resolution experiment -> leakage audit ->
 model comparison & experiments -> tuning -> final model -> rolling backtest -> quantile models
 + conformal calibration -> single holdout evaluation -> reliability analytics -> zone discovery
 -> SHAP -> versioned artifacts and app payloads.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -44,6 +50,14 @@ logger = get_logger(__name__)
 
 
 def _gain_importance(model: R.TrainedModel) -> np.ndarray | None:
+    """!
+    @brief Split-gain feature importance of a LightGBM or XGBoost model.
+    @param model Trained model wrapper; its estimator is inspected for `booster_` (LightGBM) or
+           `get_booster` (XGBoost).
+    @return Gain per feature in `model.feature_cols` order (0 for features XGBoost never split
+            on), or `None` for other estimators.
+    @throws None.
+    """
     est = model.estimator
     if hasattr(est, "booster_"):
         return est.booster_.feature_importance(importance_type="gain").astype(float)
@@ -54,6 +68,21 @@ def _gain_importance(model: R.TrainedModel) -> np.ndarray | None:
 
 
 def run_pipeline(config: Config) -> str:
+    """!
+    @brief Run the full training and analytics pipeline and publish a new artifact version.
+
+    Loads and audits the raw trips, builds features, chooses the H3 resolution, runs the
+    leakage audit, model comparison, target-transform and split experiments and random-search
+    tuning, selects LightGBM or XGBoost by validation RMSLE and refits it on the full training
+    window, runs a rolling-origin backtest, fits and conformally calibrates quantile models,
+    evaluates once on the June holdout, computes reliability analytics, zone clustering, SHAP
+    explanations and figures, then saves models, metrics and app payloads and marks the
+    version as latest.
+    @param config Project configuration.
+    @return The published artifact version string.
+    @throws RuntimeError If the leakage audit fails.
+    @throws DatasetNotFoundError If the raw training file does not exist.
+    """
     t0 = time.perf_counter()
     seed = int(config["project"]["random_seed"])
     art = new_run(config)
@@ -82,6 +111,12 @@ def run_pipeline(config: Config) -> str:
     clean_series = pd.Series(clean_mask)
 
     def build(res: int):
+        """!
+        @brief Build the training features and temporal splits at one H3 resolution.
+        @param res Candidate H3 cell resolution.
+        @return `(frame, feature_cols, splits)` for that resolution.
+        @throws None.
+        """
         fs = build_training_features(base, clean_trips, clean_series, config, res)
         return fs.frame, fs.feature_cols, EXP.make_splits(fs.frame, config)
 

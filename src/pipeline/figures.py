@@ -1,4 +1,12 @@
-"""Static, documentation-grade figures (Matplotlib + GeoPandas) in the product's dark theme."""
+"""!
+@file src/pipeline/figures.py
+@brief Static, documentation-grade figures (Matplotlib + GeoPandas) in the product's dark theme.
+
+Matplotlib is switched to the non-interactive `Agg` backend at import time so figures can be
+rendered headless. Each public function draws one PNG, saves it and returns its path.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -29,6 +37,13 @@ CLUSTER_COLORS = [
 
 
 def _style(fig, axes):
+    """!
+    @brief Apply the dark theme (background, tick, spine, grid and label colours) to a figure.
+    @param fig Matplotlib figure whose background is recoloured.
+    @param axes A single axes object or an array of axes to style.
+    @return None.
+    @throws None.
+    """
     fig.patch.set_facecolor(BG)
     for ax in np.atleast_1d(axes):
         ax.set_facecolor(BG)
@@ -42,12 +57,29 @@ def _style(fig, axes):
 
 
 def _save(fig, path: Path) -> str:
+    """!
+    @brief Save a figure as a 160 dpi image with a tight bounding box, then close it.
+    @param fig Matplotlib figure to write.
+    @param path Output file path (the extension selects the format, PNG in this project).
+    @return The output path as a string.
+    @throws OSError If the file cannot be written.
+    """
     fig.savefig(path, dpi=160, bbox_inches="tight", facecolor=BG)
     plt.close(fig)
     return str(path)
 
 
 def model_comparison(rows: list[dict], out: Path) -> str:
+    """!
+    @brief Horizontal bar chart of validation RMSLE for every model and stage of the comparison.
+
+    Bars are labelled `model · first word of stage`, annotated with their RMSLE and listed in
+    input order; rows whose stage starts with `final` are highlighted in cyan.
+    @param rows Comparison rows with at least the keys `model`, `stage` and `val_rmsle`.
+    @param out Output PNG path.
+    @return The saved figure path as a string.
+    @throws KeyError If a required key is missing from the rows.
+    """
     df = pd.DataFrame(rows)
     fig, ax = plt.subplots(figsize=(9, 4.5))
     colors = [CYAN if s.startswith("final") else "#3b4a6b" for s in df["stage"]]
@@ -62,6 +94,17 @@ def model_comparison(rows: list[dict], out: Path) -> str:
 
 
 def reliability_by_hour(by_hour: pd.DataFrame, out: Path) -> str:
+    """!
+    @brief Line chart of predicted P50, predicted P90 and observed median trip time by pickup hour.
+
+    The band between the median P50 and median P90 is shaded; all values are shown in minutes
+    for the June 2016 holdout.
+    @param by_hour Hourly segment report with `pickup_hour`, `q50_median_s`, `q90_median_s` and
+           `actual_median_s` (seconds).
+    @param out Output PNG path.
+    @return The saved figure path as a string.
+    @throws KeyError If a required column is missing.
+    """
     fig, ax = plt.subplots(figsize=(9, 4.2))
     h = by_hour["pickup_hour"]
     ax.fill_between(
@@ -84,6 +127,18 @@ def reliability_by_hour(by_hour: pd.DataFrame, out: Path) -> str:
 
 
 def cluster_map(zones: gpd.GeoDataFrame, taxi_zones: gpd.GeoDataFrame | None, names: dict, out: Path) -> str:
+    """!
+    @brief Map of H3 zones coloured by their K-Means mobility cluster.
+
+    Taxi-zone boundaries (if available) are drawn underneath, unclustered zones (`cluster` < 0)
+    are drawn in a neutral colour, and the view is cropped to central NYC.
+    @param zones Zone polygons with a `cluster` column (-1 for unclustered).
+    @param taxi_zones NYC TLC taxi-zone polygons for the background outline, or `None` to omit them.
+    @param names Mapping of cluster id to display name, used for the legend.
+    @param out Output PNG path.
+    @return The saved figure path as a string.
+    @throws None.
+    """
     fig, ax = plt.subplots(figsize=(8, 8.5))
     if taxi_zones is not None:
         taxi_zones.to_crs("EPSG:4326").boundary.plot(ax=ax, color="#24324d", linewidth=0.4)
@@ -104,6 +159,17 @@ def cluster_map(zones: gpd.GeoDataFrame, taxi_zones: gpd.GeoDataFrame | None, na
 
 
 def residuals(test_pred: pd.DataFrame, out: Path) -> str:
+    """!
+    @brief Two-panel error figure: log-ratio error histogram and calibration of point predictions.
+
+    The left panel histograms `log(pred / y)` clipped to [-2, 2]; the right panel plots the
+    median actual against the median predicted duration within up to 20 prediction quantile
+    bins (ventiles), with the identity line for reference.
+    @param test_pred Holdout prediction frame with `pred` and `y` columns (seconds).
+    @param out Output PNG path.
+    @return The saved figure path as a string.
+    @throws KeyError If `pred` or `y` is missing.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     log_ratio = np.log(test_pred["pred"] / test_pred["y"])
     axes[0].hist(np.clip(log_ratio, -2, 2), bins=80, color=CYAN, alpha=0.85)

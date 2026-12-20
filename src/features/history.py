@@ -1,18 +1,22 @@
-"""Point-in-time ("as-of") historical zone and route features.
+"""!
+@file src/features/history.py
+@brief Point-in-time ("as-of") historical zone and route features.
 
 A completed trip's duration only becomes known at its *drop-off* time. A historical
-aggregate used to predict a trip picked up on day ``d`` may therefore only include trips
-whose drop-off happened before day ``d - lag + 1``. This module enforces that rule:
+aggregate used to predict a trip picked up on day `d` may therefore only include trips
+whose drop-off happened before day `d - lag + 1`. This module enforces that rule:
 
-* events are bucketed by the date their label became available (drop-off date);
-* features for a query on day ``d`` use a trailing window of ``window_days`` ending at
-  ``d - lag_days`` (inclusive);
-* means are smoothed toward the window's global prior (m-estimate) so sparse zones and
+- events are bucketed by the date their label became available (drop-off date);
+- features for a query on day `d` use a trailing window of `window_days` ending at
+  `d - lag_days` (inclusive);
+- means are smoothed toward the window's global prior (m-estimate) so sparse zones and
   routes do not produce noisy encodings.
 
 A rolling window (instead of an expanding one) keeps count features stationary: an
 expanding count grows over time and would systematically differ between train and
 serving, a subtle form of train/serve skew.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -25,16 +29,45 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class HistorySpec:
+    """!
+    @brief Definition of one family of historical features (immutable).
+    @par Fields
+    - `name`: family name used in feature names, e.g. `route`.
+    - `keys`: grouping columns, e.g. pickup and drop-off H3 cells.
+    - `stats`: statistics to emit, any of `mean_logdur`, `std_logdur`, `mean_logspeed`.
+      A `log_n` volume feature is always added.
+    """
+
     name: str
     keys: tuple[str, ...]
     stats: tuple[str, ...] = ("mean_logdur", "mean_logspeed")
 
     def feature_names(self) -> list[str]:
+        """!
+        @brief Names of the feature columns this spec produces.
+        @return `hist_{name}_{stat}` for each stat, followed by `hist_{name}_log_n`.
+        @throws None.
+        """
         return [f"hist_{self.name}_{s}" for s in self.stats] + [f"hist_{self.name}_log_n"]
 
 
 @dataclass
 class PointInTimeHistory:
+    """!
+    @brief Leakage-safe rolling-window feature store for zone and route history.
+
+    `fit` stores cumulative daily sums per key; `transform` turns them into windowed,
+    smoothed statistics for query rows; `snapshot` freezes them for serving.
+    @par Fields
+    - `specs`: feature families to compute.
+    - `window_days`: length of the trailing window in days.
+    - `lag_days`: days between a query date and the last label day it may use.
+    - `smoothing_m`: m-estimate weight of the global prior (pseudo-count).
+    - `_cum`: per-spec cumulative daily sums (`n`, `s_logdur`, `s2_logdur`, `s_logspeed`).
+    - `_global`: cumulative daily sums over all events (used for the prior).
+    - `last_available_date`: latest label date seen in `fit`.
+    """
+
     specs: list[HistorySpec]
     window_days: int = 28
     lag_days: int = 1
@@ -45,7 +78,17 @@ class PointInTimeHistory:
 
     # ------------------------------------------------------------------ fit
     def fit(self, events: pd.DataFrame) -> "PointInTimeHistory":
-        """``events`` must contain the spec keys, ``available_date``, ``log_duration``, ``log_speed``."""
+        """!
+        @brief Aggregate label-bearing events into cumulative daily sums.
+
+        Events are grouped by key and by `available_date` (normalised to midnight); counts
+        and sums of `log_duration`, its square and `log_speed` are accumulated over time
+        per key, and once more over all events for the global prior.
+        @param events Must contain the spec keys, `available_date`, `log_duration` and
+               `log_speed`.
+        @return `self`, fitted.
+        @throws KeyError If a required column is missing.
+        """
         ev = events.assign(
             sq_logdur=events["log_duration"] ** 2,
             available_date=pd.to_datetime(events["available_date"]).dt.normalize(),
@@ -66,6 +109,14 @@ class PointInTimeHistory:
 
     @staticmethod
     def _cumulate(daily: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+        """!
+        @brief Turn daily sums into running totals per key.
+        @param daily One row per key and `available_date` with sums `n`, `s_logdur`,
+               `s2_logdur`, `s_logspeed`.
+        @param keys Grouping columns; empty for the global totals.
+        @return Cumulative sums sorted by `available_date` (as `merge_asof` requires).
+        @throws None.
+        """
         sums = ["n", "s_logdur", "s2_logdur", "s_logspeed"]
         daily = daily.sort_values([*keys, "available_date"])
         if keys:
@@ -76,13 +127,31 @@ class PointInTimeHistory:
 
     # ------------------------------------------------------------- lookups
     def _window(self, cum: pd.DataFrame, queries: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
-        """Sum of daily aggregates in (query_date - lag - window, query_date - lag]."""
+        """!
+        @brief Sum daily aggregates inside each query's trailing window.
+
+        The window is `(query_date - lag - window, query_date - lag]`: the cumulative sum
+        as of the upper bound minus the cumulative sum as of the lower bound, both looked
+        up with a backward `merge_asof`. Keys with no events before a bound count as 0.
+        @param cum Cumulative daily sums per key, sorted by `available_date`.
+        @param queries Rows with the key columns and `query_date`.
+        @param keys Grouping columns of the history spec (empty for global sums).
+        @return One row per distinct (keys, `query_date`) with windowed sums `n`,
+                `s_logdur`, `s2_logdur`, `s_logspeed`.
+        @throws None.
+        """
         sums = ["n", "s_logdur", "s2_logdur", "s_logspeed"]
         q = queries[[*keys, "query_date"]].drop_duplicates().reset_index(drop=True)
         q["upper"] = q["query_date"] - pd.Timedelta(days=self.lag_days)
         q["lower"] = q["upper"] - pd.Timedelta(days=self.window_days)
 
         def asof(on: str) -> pd.DataFrame:
+            """!
+            @brief Look up the cumulative sums at one window bound for every query.
+            @param on Bound column of `q`: `"upper"` or `"lower"`.
+            @return Sums aligned with `q`'s rows, missing values filled with 0.
+            @throws None.
+            """
             left = q[[*keys, on]].sort_values(on).rename(columns={on: "available_date"})
             left["_row"] = left.index
             merged = pd.merge_asof(left, cum, on="available_date", by=keys or None, direction="backward")
@@ -92,6 +161,19 @@ class PointInTimeHistory:
         return pd.concat([q[[*keys, "query_date"]], window], axis=1)
 
     def _finalize(self, w: pd.DataFrame, prior: pd.DataFrame, spec: HistorySpec) -> pd.DataFrame:
+        """!
+        @brief Convert windowed sums into smoothed feature values.
+
+        With `m = smoothing_m`, means are `(sum + m * prior) / (n + m)`; the standard
+        deviation blends the key's variance and the prior variance with weights `n` and
+        `m`; `log_n` is `log1p(n)`.
+        @param w Windowed sums (`n`, `s_logdur`, `s2_logdur`, `s_logspeed`).
+        @param prior Prior values in `mean`, `var` and `speed`: columns aligned with `w`
+               (training) or scalars in a Series (serving snapshot).
+        @param spec History spec selecting which statistics to emit.
+        @return Feature columns named as in `HistorySpec.feature_names`, on `w`'s index.
+        @throws None.
+        """
         m = self.smoothing_m
         n = w["n"].to_numpy()
         p_mean, p_var, p_speed = prior["mean"], prior["var"], prior["speed"]
@@ -110,6 +192,13 @@ class PointInTimeHistory:
         return out
 
     def _prior(self, queries: pd.DataFrame) -> pd.DataFrame:
+        """!
+        @brief Global prior per query date from all events in the same trailing window.
+        @param queries Rows with a `query_date` column.
+        @return One row per distinct `query_date` with `mean` (log duration), `var` and
+                `speed` (mean log speed); NaN when the window holds no events.
+        @throws None.
+        """
         g = self._window(self._global, queries, [])
         n = g["n"].clip(lower=1)
         mean = g["s_logdur"] / n
@@ -127,7 +216,16 @@ class PointInTimeHistory:
         return prior
 
     def transform(self, queries: pd.DataFrame) -> pd.DataFrame:
-        """``queries`` must contain the spec keys and ``query_date`` (pickup date)."""
+        """!
+        @brief Compute point-in-time history features for query rows.
+
+        `query_date` is normalised to midnight. Rows whose window has no events at all
+        (start of the data) get NaN mean and std features (warm-up rows).
+        @param queries Must contain the spec keys and `query_date` (pickup date).
+        @return All spec feature columns, on the index of `queries`.
+        @throws RuntimeError If called before `fit`.
+        @throws KeyError If a required column is missing.
+        """
         if self._global is None:
             raise RuntimeError("PointInTimeHistory must be fit before transform")
         queries = queries.assign(query_date=pd.to_datetime(queries["query_date"]).dt.normalize())
@@ -144,10 +242,17 @@ class PointInTimeHistory:
 
     # ------------------------------------------------------------ serving
     def snapshot(self) -> dict:
-        """Freeze per-key statistics as of the day after the last available label.
+        """!
+        @brief Freeze per-key statistics as of the day after the last available label.
 
         Used by the web application: a prediction made "today" sees exactly the same
-        window definition that training rows saw.
+        window definition that training rows saw. The as-of date is
+        `last_available_date + lag_days`; only keys with at least one event in the window
+        are kept.
+        @return Dict with `as_of`, `prior` (`mean`, `var`, `speed` as floats), `tables`
+                (one frame of keys and feature values per spec name), `specs` and
+                `smoothing_m`.
+        @throws TypeError If called before `fit` (`last_available_date` is `None`).
         """
         as_of = self.last_available_date + pd.Timedelta(days=self.lag_days)
         prior_q = pd.DataFrame({"query_date": [as_of]})
@@ -171,7 +276,16 @@ class PointInTimeHistory:
 
 
 def lookup_snapshot(snapshot: dict, request: pd.DataFrame) -> pd.DataFrame:
-    """Apply a frozen snapshot to request rows; unseen keys fall back to the prior."""
+    """!
+    @brief Apply a frozen snapshot to request rows; unseen keys fall back to the prior.
+
+    Missing values are filled with the prior mean, `sqrt` of the prior variance, the prior
+    speed, and 0 for `log_n`.
+    @param snapshot Output of `PointInTimeHistory.snapshot`.
+    @param request Rows with the key columns of every spec.
+    @return History feature columns on the index of `request`.
+    @throws KeyError If a key column is missing from `request`.
+    """
     prior = snapshot["prior"]
     out = []
     for spec in snapshot["specs"]:

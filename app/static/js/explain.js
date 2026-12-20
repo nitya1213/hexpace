@@ -1,10 +1,30 @@
-/* SHAP waterfall + contribution table shared by Trip Intelligence and Model Insights. */
+/**
+ * @file app/static/js/explain.js
+ * @brief SHAP waterfall chart and contribution table shared by Trip Intelligence and Model Insights.
+ *
+ * Exported as `window.Explain` (`waterfall`, `table`, `formatValue`). SHAP values are in
+ * `log1p(seconds)` space, so each contribution is a multiplicative effect on the predicted duration.
+ *
+ * @author nitya
+ */
 (function (global) {
   "use strict";
   const { plot, C, fmt, escapeHtml } = global.MMI;
 
   const MINUTE_TICKS = [1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120];
 
+  /**
+   * @brief Format a raw model feature value for display, based on the feature's name.
+   *
+   * History log-counts and log-durations are converted back with `expm1`, log-speeds with `exp`,
+   * distances get `km`, boolean flags become yes/no, `pickup_hour` becomes `HH:00` and
+   * `pickup_dow` a weekday name.
+   *
+   * @param feature Model feature name, e.g. `hist_route_logdur_mean` or `pickup_hour`.
+   * @param v Raw feature value.
+   * @return Display string (an em dash for `null` / `undefined`).
+   * @throws None.
+   */
   function formatValue(feature, v) {
     if (v == null) return "—";
     if (feature.startsWith("hist_") && feature.endsWith("_log_n")) return `${fmt.int(Math.expm1(v))} trips`;
@@ -19,7 +39,21 @@
     return fmt.num(v, 4);
   }
 
-  /** contributions: [{feature,label,value,shap}], baseLog, other (sum of remaining shap) */
+  /**
+   * @brief Draw a horizontal SHAP waterfall from the reference (average) trip to the prediction.
+   *
+   * The top `maxBars` contributions are drawn individually, the rest (plus `other`) are summed into
+   * an "All other features" bar. The x axis is log duration with minute tick labels; bar labels
+   * show each step as a multiplicative factor.
+   *
+   * @param nodeId Id of the chart element.
+   * @param contributions Array of `{feature, label, value, shap}` sorted by importance.
+   * @param baseLog Model base value (expected `log1p(seconds)`).
+   * @param other Sum of SHAP values for features not listed in `contributions` (may be 0 / falsy).
+   * @param maxBars Number of contributions shown as separate bars (default 12).
+   * @return None.
+   * @throws None.
+   */
   function waterfall(nodeId, contributions, baseLog, other, maxBars = 12) {
     const top = contributions.slice(0, maxBars);
     const rest = contributions.slice(maxBars).reduce((s, c) => s + c.shap, 0) + (other || 0);
@@ -48,12 +82,25 @@
     });
   }
 
+  /**
+   * @brief Running sums of all but the last element (the waterfall's intermediate levels).
+   * @param xs Waterfall step values; the last entry is the total placeholder and is skipped.
+   * @return Array of cumulative sums.
+   * @throws None.
+   */
   function cumulative(xs) {
     const out = []; let s = 0;
     xs.slice(0, -1).forEach((v) => { s += v; out.push(s); });
     return out;
   }
 
+  /**
+   * @brief Fill a table with one row per contribution: feature, value, percentage effect and a centred effect bar.
+   * @param node The `table` element to fill.
+   * @param contributions Array of `{feature, label, group, value, shap}`.
+   * @return None.
+   * @throws None.
+   */
   function table(node, contributions) {
     const max = Math.max(...contributions.map((c) => Math.abs(c.shap)), 1e-9);
     node.innerHTML = `<thead><tr><th>Feature</th><th class="n">Value</th><th class="n">Effect</th><th style="width:64px">Size</th></tr></thead><tbody>` +

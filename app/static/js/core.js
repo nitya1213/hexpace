@@ -1,4 +1,14 @@
-/* Shared helpers: data access, formatting, Plotly theme and the H3 map renderer. */
+/**
+ * @file app/static/js/core.js
+ * @brief Shared helpers: theme colours, API client, formatting, DOM helpers, Plotly layouts and H3 map traces.
+ *
+ * Loaded on every page before the page scripts. Everything is exported on `window.MMI`
+ * (`THEME`, `LIGHT`, `C`, `CLUSTER_COLORS`, `SCALES`, `api`, `fmt`, `$`, `$$`, `el`, `escapeHtml`,
+ * `showError`, `segmented`, `layout`, `plot`, `PLOT_CONFIG`, `mapLayout`, `hexTrace`, `routeTraces`,
+ * `quantileRange`, `gradientCss`).
+ *
+ * @author nitya
+ */
 (function (global) {
   "use strict";
 
@@ -6,6 +16,12 @@
      variables the stylesheet uses, so charts and maps can never drift from the page. */
   const THEME = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
   const LIGHT = THEME === "light";
+  /**
+   * @brief Read a CSS custom property from the document root.
+   * @param name Variable name including the leading dashes, e.g. `--text`.
+   * @return The computed value as a trimmed string (empty if the variable is not defined).
+   * @throws None.
+   */
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   const C = {
@@ -48,6 +64,14 @@
 
   /* ------------------------------------------------------------ data */
   const cache = {};
+  /**
+   * @fn api(path)
+   * @brief Fetch JSON from an API path, caching the promise per path for the page's lifetime.
+   * @param path Request URL, e.g. `/api/zones`.
+   * @return Promise resolving to the parsed JSON body; repeated calls with the same path share one request.
+   * @throws Error The returned promise rejects with the server's `message` (or `Request failed (status)`)
+   *         when the response is not OK, or with the fetch/JSON error.
+   */
   async function api(path) {
     if (cache[path]) return cache[path];
     cache[path] = fetch(path).then(async (r) => {
@@ -62,6 +86,17 @@
 
   /* ------------------------------------------------------------ format */
   const nf0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+  /**
+   * @brief Display formatters. Every formatter returns an em dash for `null` / `undefined` (and `NaN` where checked).
+   *
+   * - `int(v)`: integer with thousands separators.
+   * - `num(v, d = 2)`: fixed `d` decimals.
+   * - `pct(v, d = 1)`: fraction `v` as a percentage with `d` decimals.
+   * - `min(s, d = 1)`: seconds `s` as minutes with `d` decimals (no unit).
+   * - `dur(s)`: seconds as `N min`, or `Hh MMm` from one hour up.
+   * - `compact(v)`: compact notation such as `1.2M`.
+   * - `signedPct(logv)`: a log ratio as a signed percentage change, `(exp(logv) - 1) * 100`.
+   */
   const fmt = {
     int: (v) => (v == null ? "—" : nf0.format(v)),
     num: (v, d = 2) => (v == null || isNaN(v) ? "—" : Number(v).toFixed(d)),
@@ -77,21 +112,63 @@
   };
 
   /* ------------------------------------------------------------ dom */
+  /**
+   * @brief Shorthand for `querySelector`.
+   * @param sel CSS selector.
+   * @param root Element or document to search in (defaults to `document`).
+   * @return The first matching element, or `null`.
+   * @throws DOMException If `sel` is not a valid selector.
+   */
   const $ = (sel, root = document) => root.querySelector(sel);
+  /**
+   * @brief Shorthand for `querySelectorAll` returning a real array.
+   * @param sel CSS selector.
+   * @param root Element or document to search in (defaults to `document`).
+   * @return Array of all matching elements (possibly empty).
+   * @throws DOMException If `sel` is not a valid selector.
+   */
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  /**
+   * @brief Create an element with attributes and inner HTML.
+   * @param tag Tag name, e.g. `option`.
+   * @param attrs Attribute map; the `class` key sets `className`, other keys go through `setAttribute`.
+   * @param html Inner HTML (not escaped: callers escape untrusted text with `escapeHtml`).
+   * @return The new, detached element.
+   * @throws None.
+   */
   function el(tag, attrs = {}, html = "") {
     const n = document.createElement(tag);
     Object.entries(attrs).forEach(([k, v]) => (k === "class" ? (n.className = v) : n.setAttribute(k, v)));
     n.innerHTML = html;
     return n;
   }
+  /**
+   * @brief Escape the five HTML-special characters so text can be inserted into markup safely.
+   * @param s Any value; `null` / `undefined` become an empty string, others are stringified.
+   * @return The escaped string.
+   * @throws None.
+   */
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
+  /**
+   * @brief Replace a container's content with an "Unable to load data" empty state.
+   * @param container Element to fill; nothing happens if it is missing.
+   * @param message Error text shown under the heading (HTML-escaped).
+   * @return None.
+   * @throws None.
+   */
   function showError(container, message) {
     if (!container) return;
     container.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><h4>Unable to load data</h4><div>${escapeHtml(message)}</div></div>`;
   }
+  /**
+   * @brief Wire up a segmented control: clicking a `button[data-value]` marks it active and reports its value.
+   * @param container Element holding the buttons (click events are delegated to it).
+   * @param onChange Callback receiving the clicked button's `data-value`.
+   * @return None.
+   * @throws None.
+   */
   function segmented(container, onChange) {
     container.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-value]");
@@ -102,6 +179,12 @@
   }
 
   /* ------------------------------------------------------------ plotly */
+  /**
+   * @brief Build a themed Plotly layout (transparent background, theme fonts, colours and axes).
+   * @param extra Layout overrides, deep-merged on top of the defaults.
+   * @return The merged layout object.
+   * @throws None.
+   */
   function layout(extra = {}) {
     const base = {
       paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
@@ -116,6 +199,13 @@
     };
     return deepMerge(base, extra);
   }
+  /**
+   * @brief Recursively merge plain objects; arrays and scalars in `b` replace those in `a`.
+   * @param a Base object or array (not modified).
+   * @param b Overrides; may be `null` / `undefined`.
+   * @return A new merged object (shallow copy of `a` with `b` applied).
+   * @throws None.
+   */
   function deepMerge(a, b) {
     const out = Array.isArray(a) ? a.slice() : { ...a };
     Object.entries(b || {}).forEach(([k, v]) => {
@@ -124,6 +214,15 @@
     return out;
   }
   const PLOT_CONFIG = { displayModeBar: false, responsive: true };
+  /**
+   * @brief Render (or update) a Plotly chart with the themed layout and default config.
+   * @param id Element id or the element itself.
+   * @param traces Plotly trace array.
+   * @param lay Layout overrides passed to `layout`.
+   * @param cfg Plotly config overrides merged over `PLOT_CONFIG`.
+   * @return The promise from `Plotly.react`, or `null` if the element does not exist.
+   * @throws None.
+   */
   function plot(id, traces, lay = {}, cfg = {}) {
     const node = typeof id === "string" ? document.getElementById(id) : id;
     if (!node) return null;
@@ -132,6 +231,12 @@
 
   /* ------------------------------------------------------------ map */
   const NYC_CENTER = { lat: 40.728, lon: -73.925 };
+  /**
+   * @brief Build a Plotly map layout centred on NYC with the theme's Carto basemap.
+   * @param extra Layout overrides, deep-merged on top of the defaults (e.g. `{ map: { zoom } }`).
+   * @return The merged map layout.
+   * @throws None.
+   */
   function mapLayout(extra = {}) {
     return deepMerge({
       paper_bgcolor: "rgba(0,0,0,0)", margin: { l: 0, r: 0, t: 0, b: 0 },
@@ -142,6 +247,16 @@
     }, extra);
   }
 
+  /**
+   * @brief Build a `choroplethmap` trace that colours H3 hexagons.
+   * @param geojson Hexagon GeoJSON whose feature `id` is the H3 index.
+   * @param ids H3 indexes to draw.
+   * @param values One colour value per id.
+   * @param opts Optional `colorscale`, `zmin`, `zmax`, `opacity`, `lineWidth`, `lineColor`,
+   *        `customdata`, `hovertemplate` and `name`.
+   * @return The Plotly trace object (colour bar hidden).
+   * @throws None.
+   */
   function hexTrace(geojson, ids, values, opts = {}) {
     return {
       type: "choroplethmap", geojson, featureidkey: "id", locations: ids, z: values,
@@ -152,6 +267,17 @@
     };
   }
 
+  /**
+   * @brief Draw routes as straight lines, one `scattermap` trace per value bin.
+   * @param routes Route rows with `from_lat`, `from_lon`, `to_lat`, `to_lon`, `from_zone`, `to_zone`,
+   *        `n` and `uncertainty_ratio`.
+   * @param valueKey Route field used for binning.
+   * @param bins Ascending bin edges; bin `i` holds values in `[bins[i], bins[i + 1])`.
+   * @param colors Line colour for each bin.
+   * @param widthFn Optional function mapping a bin index to a line width (default `1.4 + 0.6 * i`).
+   * @return Array of traces; empty bins are skipped.
+   * @throws None.
+   */
   function routeTraces(routes, valueKey, bins, colors, widthFn) {
     const traces = [];
     for (let i = 0; i < bins.length - 1; i++) {
@@ -171,12 +297,26 @@
     return traces;
   }
 
+  /**
+   * @brief Robust colour range: the `lo` and `hi` quantiles of the finite values (nearest-rank, rounded down).
+   * @param values Numbers; `null` and `NaN` are ignored.
+   * @param lo Lower quantile (default 0.02).
+   * @param hi Upper quantile (default 0.98).
+   * @return `[low, high]`, or `[0, 1]` if there are no usable values.
+   * @throws None.
+   */
   function quantileRange(values, lo = 0.02, hi = 0.98) {
     const v = values.filter((x) => x != null && !isNaN(x)).sort((a, b) => a - b);
     if (!v.length) return [0, 1];
     return [v[Math.floor(lo * (v.length - 1))], v[Math.floor(hi * (v.length - 1))]];
   }
 
+  /**
+   * @brief Turn a Plotly colour scale into a horizontal CSS `linear-gradient` (used for legends and swatches).
+   * @param scale Array of `[position, colour]` pairs with positions in 0..1.
+   * @return The CSS gradient string.
+   * @throws None.
+   */
   function gradientCss(scale) {
     return `linear-gradient(90deg, ${scale.map(([p, c]) => `${c} ${p * 100}%`).join(", ")})`;
   }

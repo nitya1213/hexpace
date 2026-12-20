@@ -1,4 +1,12 @@
-"""Analytical stages that sit between modelling and the app payloads."""
+"""!
+@file src/pipeline/stages.py
+@brief Analytical stages that sit between modelling and the app payloads.
+
+Zone discovery (profiling, taxi-zone enrichment, K-Means / DBSCAN regimes), per-cluster
+profiles with a model-error overlay, empirical route duration statistics and small H3 helpers.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -22,12 +30,39 @@ logger = get_logger(__name__)
 
 
 def name_cells(cells: np.ndarray, taxi_zones: gpd.GeoDataFrame | None) -> pd.DataFrame:
+    """!
+    @brief Attach centre coordinates, borough and taxi-zone name to a set of H3 cells.
+    @param cells Integer H3 cell ids (duplicates are removed).
+    @param taxi_zones NYC TLC taxi-zone polygons, or `None` to label every cell `Unknown`.
+    @return One row per unique cell with `cell`, `h3`, `center_lat`, `center_lon`, `borough`
+            and `taxi_zone`.
+    @throws None.
+    """
     gdf = enrich_with_taxi_zones(cells_geodataframe(np.unique(cells)), taxi_zones)
     return pd.DataFrame(gdf[["cell", "h3", "center_lat", "center_lon", "borough", "taxi_zone"]])
 
 
 def zone_analysis(clean_frame: pd.DataFrame, cell_res: int, taxi_zones, config: dict, seed: int) -> dict:
-    """Zone profiles -> GeoPandas enrichment -> K-Means / DBSCAN mobility regimes."""
+    """!
+    @brief Zone profiles -> GeoPandas enrichment -> K-Means / DBSCAN mobility regimes.
+
+    Profiles every pickup cell, keeps cells with at least `reliability.min_trips_per_zone`
+    trips for the map, and clusters the subset with at least `clustering.min_trips_per_zone`
+    trips: a K-Means sweep over `k_range` (with bootstrap stability) picks `k`, a final K-Means
+    with 50 initialisations assigns labels, clusters are named from their centroids, and a
+    DBSCAN sweep flags atypical zones (noise label -1). Map zones that were not clustered get
+    `cluster` = -1 and an `Unclustered (...)` name.
+    @param clean_frame Clean training-window trips with `pickup_h3_r{cell_res}` and
+           `dropoff_h3_r{cell_res}` columns.
+    @param cell_res H3 resolution used for the zones.
+    @param taxi_zones NYC TLC taxi-zone polygons, or `None`.
+    @param config Project configuration (`clustering` and `reliability` sections).
+    @param seed Random seed for K-Means and the stability bootstraps.
+    @return Dict with `zones` (GeoDataFrame of map zones with cluster columns), `profiles`,
+            `sweep`, `choice`, `names`, `centroid_z`, `coherence`, `dbscan_table`,
+            `dbscan_best` (without labels), `boroughs` and `cluster_features`.
+    @throws KeyError If a required configuration key or column is missing.
+    """
     cc = config["clustering"]
     pcol, dcol = f"pickup_h3_r{cell_res}", f"dropoff_h3_r{cell_res}"
     profiles = zone_profiles(clean_frame, pcol, dcol)
@@ -77,7 +112,21 @@ def zone_analysis(clean_frame: pd.DataFrame, cell_res: int, taxi_zones, config: 
 def cluster_profiles(
     zone_result: dict, clean_frame: pd.DataFrame, test_pred: pd.DataFrame, cell_res: int
 ) -> list[dict]:
-    """Per-cluster characteristics, hourly behaviour and model-error overlay."""
+    """!
+    @brief Per-cluster characteristics, hourly behaviour and model-error overlay.
+
+    For each named cluster: zone and trip counts, trip-weighted zone medians and shares, the
+    borough mix (top 4), centroids (standardised and raw), the 24-hour trip share and median
+    straight-line speed from clean trips, the five busiest taxi zones, and holdout error
+    statistics (RMSLE, log bias, MAE, P90/P50 ratio, P90 coverage) of trips picked up in it.
+    @param zone_result Output of `zone_analysis`.
+    @param clean_frame Clean trips with `pickup_h3_r{cell_res}`, `pickup_hour`, `haversine_km`
+           and `trip_duration`.
+    @param test_pred Holdout prediction frame with `pickup_zone`, `y`, `pred`, `q50` and `q90`.
+    @param cell_res H3 resolution of the zones (must match `zone_result`).
+    @return One dict per cluster, sorted by cluster id.
+    @throws KeyError If a required column is missing.
+    """
     gdf = zone_result["zones"]
     clustered = gdf[gdf["cluster"] >= 0]
     cell_to_cluster = dict(zip(clustered["cell"], clustered["cluster"]))
@@ -143,7 +192,16 @@ def cluster_profiles(
 
 
 def route_observed_stats(clean_frame: pd.DataFrame, route_res: int, min_trips: int = 20) -> pd.DataFrame:
-    """Empirical duration distribution per H3 route (used for 'historical observed' context)."""
+    """!
+    @brief Empirical duration distribution per H3 route (used for 'historical observed' context).
+    @param clean_frame Clean trips with `pickup_h3_r{route_res}`, `dropoff_h3_r{route_res}` and
+           `trip_duration`.
+    @param route_res H3 resolution of the route endpoints.
+    @param min_trips Minimum number of trips for a route to be kept.
+    @return One row per route with `route_from`, `route_to`, duration quantiles `p10`, `p25`,
+            `p50`, `p75`, `p90` (seconds) and trip count `n`.
+    @throws KeyError If a required column is missing.
+    """
     a, b = f"pickup_h3_r{route_res}", f"dropoff_h3_r{route_res}"
     g = clean_frame.groupby([a, b])["trip_duration"]
     stats = g.quantile([0.1, 0.25, 0.5, 0.75, 0.9]).unstack()
@@ -154,4 +212,10 @@ def route_observed_stats(clean_frame: pd.DataFrame, route_res: int, min_trips: i
 
 
 def cell_center(cell: int) -> tuple[float, float]:
+    """!
+    @brief Centre coordinates of an H3 cell.
+    @param cell Integer H3 cell id.
+    @return `(lat, lon)` of the cell centre.
+    @throws h3.H3BaseException If the id is not a valid H3 cell.
+    """
     return h3.cell_to_latlng(cell_to_str(cell))

@@ -1,12 +1,19 @@
-"""Leakage audit: static lineage checks plus an empirical point-in-time test.
+"""!
+@file src/features/leakage.py
+@brief Leakage audit: static lineage checks plus an empirical point-in-time test.
 
 The audit answers three questions:
 
 1. **Lineage** — is every model feature derived only from columns known at pickup time?
-2. **Forbidden inputs** — are post-trip columns (``dropoff_datetime``, ``trip_duration``,
-   ``store_and_fwd_flag``) or anything derived from them used directly?
-3. **Point-in-time correctness** — if every label on or after day ``d`` is scrambled, do
-   the history features for trips picked up on day ``d`` stay exactly the same?
+2. **Forbidden inputs** — are post-trip columns (`dropoff_datetime`, `trip_duration`,
+   `store_and_fwd_flag`) or anything derived from them used directly?
+3. **Point-in-time correctness** — if every label on or after day `d` is scrambled, do
+   the history features for trips picked up on day `d` stay exactly the same?
+
+A further check (`target_proxy_check`) flags single features that correlate almost
+perfectly with the target.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -78,6 +85,18 @@ LINEAGE: dict[str, set[str]] = {
 
 
 def static_audit(feature_cols: list[str]) -> dict:
+    """!
+    @brief Check every feature's registered lineage against the pickup-time columns.
+
+    `hist_*` features are accepted as point-in-time aggregates (their correctness is tested
+    empirically by `point_in_time_test`). Any other feature must appear in `LINEAGE` with
+    sources that are all in `PICKUP_TIME_COLUMNS`; unregistered features and features in
+    `FORBIDDEN_COLUMNS` are reported as violations.
+    @param feature_cols Model feature column names.
+    @return Dict with `features` (one row per feature: sources, availability, type),
+            `forbidden_columns`, `violations` (messages) and `passed`.
+    @throws None.
+    """
     rows, violations = [], []
     for col in feature_cols:
         if col.startswith("hist_"):
@@ -118,10 +137,24 @@ def point_in_time_test(
     cutoff: pd.Timestamp,
     seed: int = 0,
 ) -> dict:
-    """Scramble labels available on/after ``cutoff`` and verify features before it are unchanged.
+    """!
+    @brief Scramble labels available on/after `cutoff` and verify features before it are unchanged.
 
-    Only queries with ``query_date <= cutoff`` are compared: with a 1-day lag they may use
-    labels up to ``cutoff - 1 day``, which are left untouched.
+    Only queries with `query_date <= cutoff` are compared: with a 1-day lag they may use
+    labels up to `cutoff - 1 day`, which are left untouched. `log_duration` and
+    `log_speed` of the later events are replaced with random normal values, two fresh
+    histories with `history`'s settings are fitted (original and scrambled events) and
+    their features are compared, including where NaNs occur.
+    @param history Fitted or unfitted history; only its specs and settings are reused.
+    @param events Label-bearing events (`available_date`, `log_duration`, `log_speed`
+           and the spec keys).
+    @param queries Query rows with the spec keys and `query_date`.
+    @param cutoff First label date to scramble.
+    @param seed Random seed for the scrambled values.
+    @return Dict with `cutoff`, `queries_checked`, `labels_scrambled`,
+            `max_abs_feature_change`, `nan_pattern_mismatches` and `passed` (no change
+            above 1e-9 and identical NaN pattern).
+    @throws KeyError If a required column is missing.
     """
     rng = np.random.default_rng(seed)
     cutoff = pd.Timestamp(cutoff).normalize()
@@ -133,6 +166,11 @@ def point_in_time_test(
     q = queries[pd.to_datetime(queries["query_date"]) <= cutoff]
 
     def fresh() -> PointInTimeHistory:
+        """!
+        @brief Create an unfitted history with the same specs and settings as `history`.
+        @return A new `PointInTimeHistory`.
+        @throws None.
+        """
         return PointInTimeHistory(history.specs, history.window_days, history.lag_days, history.smoothing_m)
 
     original = fresh().fit(events).transform(q)
@@ -154,7 +192,19 @@ def point_in_time_test(
 def target_proxy_check(
     frame: pd.DataFrame, feature_cols: list[str], target: pd.Series, threshold: float = 0.98
 ) -> dict:
-    """Flag any single feature that is an implausibly perfect proxy for the target."""
+    """!
+    @brief Flag any single feature that is an implausibly perfect proxy for the target.
+
+    Computes the Pearson correlation of each feature (NaN replaced by 0) with
+    `log1p(target)`; constant features are skipped.
+    @param frame Frame holding the feature columns.
+    @param feature_cols Features to check.
+    @param target Trip duration in seconds, aligned with `frame`.
+    @param threshold Absolute correlation above which a feature is flagged.
+    @return Dict with `threshold`, `top_abs_correlations` (the 10 strongest),
+            `suspicious` (features above the threshold) and `passed`.
+    @throws KeyError If a feature column is missing from `frame`.
+    """
     y = np.log1p(target.to_numpy())
     corr = {}
     for col in feature_cols:

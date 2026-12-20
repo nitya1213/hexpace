@@ -1,4 +1,13 @@
-"""Raw data loading for the Kaggle NYC Taxi Trip Duration dataset."""
+"""!
+@file src/data/loader.py
+@brief Raw data loading for the Kaggle NYC Taxi Trip Duration dataset.
+
+Reads `train.csv` with fixed dtypes, checks the expected schema, optionally takes a
+development sample (`sample_fraction` in the config) and provides a cheap file fingerprint
+used to record artifact lineage.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -49,11 +58,28 @@ KAGGLE_INSTRUCTIONS = (
 
 
 class DatasetNotFoundError(FileNotFoundError):
+    """!
+    @brief Raised when the raw Kaggle training file is missing.
+
+    The message (built from `KAGGLE_INSTRUCTIONS`) explains where to download the data and
+    where to put it. It has no fields beyond those of `FileNotFoundError`.
+    """
+
     pass
 
 
 def file_fingerprint(path: Path, n_bytes: int = 8_000_000) -> str:
-    """Cheap content fingerprint (size + head bytes) used for artifact lineage."""
+    """!
+    @brief Cheap content fingerprint (size + head bytes) used for artifact lineage.
+
+    Hashes the file size and the first `n_bytes` bytes with SHA-256; it does not read the
+    whole file, so changes after the first `n_bytes` bytes that keep the size identical are
+    not detected.
+    @param path File to fingerprint.
+    @param n_bytes Number of leading bytes to hash (default 8 MB).
+    @return The first 16 hex characters of the SHA-256 digest.
+    @throws OSError If the file cannot be stat-ed or opened (e.g. `FileNotFoundError`).
+    """
     digest = hashlib.sha256()
     digest.update(str(path.stat().st_size).encode())
     with open(path, "rb") as fh:
@@ -62,6 +88,18 @@ def file_fingerprint(path: Path, n_bytes: int = 8_000_000) -> str:
 
 
 def load_raw_trips(config: Config, split: str = "train") -> pd.DataFrame:
+    """!
+    @brief Load the raw labelled trips from `paths.raw_train`, sorted by pickup time.
+
+    Parses `pickup_datetime` and `dropoff_datetime` as datetimes and applies `RAW_DTYPES`.
+    If the top-level `sample_fraction` config value is below 1, a random sample of that
+    fraction is drawn with `project.random_seed` and a warning is logged.
+    @param config Project configuration.
+    @param split Dataset split; only `"train"` is supported.
+    @return Raw trips sorted by `pickup_datetime`, with a fresh `RangeIndex`.
+    @throws ValueError If `split` is not `"train"` or required columns are missing.
+    @throws DatasetNotFoundError If the raw training file does not exist.
+    """
     if split != "train":
         raise ValueError("Only the labelled train split is used; Kaggle's test.csv has no durations.")
     path = config.path("raw_train")

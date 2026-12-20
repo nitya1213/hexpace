@@ -1,4 +1,9 @@
-"""Calendar features derived only from the pickup timestamp."""
+"""!
+@file src/features/temporal.py
+@brief Calendar features derived only from the pickup timestamp.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -7,6 +12,19 @@ import pandas as pd
 
 
 def add_temporal_features(pickup: pd.Series, config: dict) -> pd.DataFrame:
+    """!
+    @brief Compute calendar features from pickup timestamps.
+
+    Produces `pickup_hour`, `pickup_dow` (Monday = 0), `minute_of_day`, `hour_of_week`,
+    `is_weekend`, `is_holiday` (date in `features.holidays`), `is_peak_morning` and
+    `is_peak_evening` (hour in the configured peak hours on a non-holiday weekday),
+    `is_night` (hours 0-5) and sin/cos cyclical encodings of time of day and day of week.
+    @param pickup Pickup timestamps (anything `pd.to_datetime` accepts).
+    @param config Configuration with a `features` section (`holidays`,
+           `peak_hours_morning`, `peak_hours_evening`).
+    @return Feature frame on the same index as `pickup`.
+    @throws KeyError If a required config entry is missing.
+    """
     f = config["features"]
     ts = pd.to_datetime(pickup)
     out = pd.DataFrame(index=pickup.index)

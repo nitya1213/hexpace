@@ -1,6 +1,12 @@
-/* ==========================================================================
-   Marketplace Mobility Intelligence — design system
-   ========================================================================== */
+/**
+ * @file app/static/css/app.css
+ * @brief Marketplace Mobility Intelligence design system: theme tokens (dark default, light override),
+ *        layout, components, charts, maps and responsive rules.
+ *
+ * Charts and maps read the same colour variables from JS (see `core.js`), so both themes stay in sync.
+ *
+ * @author nitya
+ */
 
 /* Theme tokens. Dark is the default; [data-theme="light"] overrides every colour token.
    Charts and maps read these same variables from JS (see core.js), so both themes stay in sync. */

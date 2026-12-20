@@ -1,12 +1,16 @@
-"""Data-quality audit and documented filtering rules.
+"""!
+@file src/data/quality.py
+@brief Data-quality audit and documented filtering rules.
 
 Every rule is explicit, counted, and justified. Rules are split into two families:
 
-* **input rules** use only information available at pickup time (coordinates, passenger
+- **input rules** use only information available at pickup time (coordinates, passenger
   count, timestamps). They can be enforced at serving time as input validation.
-* **label rules** use the target (``trip_duration``). They remove label noise from the
+- **label rules** use the target (`trip_duration`). They remove label noise from the
   training data (e.g. meters left running for 24h). Because they peek at the target, the
   holdout set is also evaluated *without* them so reported metrics are not flattered.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -34,6 +38,16 @@ REQUIRED_COLUMNS = [
 
 @dataclass
 class QualityRule:
+    """!
+    @brief One named filtering rule together with the rows it flags.
+    @par Fields
+    - `name`: short identifier, e.g. `invalid_coordinates`.
+    - `description`: human-readable statement of what the rule flags.
+    - `rationale`: why the flagged rows are removed.
+    - `uses_target`: `True` for label rules that read `trip_duration` or `dropoff_datetime`.
+    - `mask`: boolean Series aligned with the input frame, `True` where a row violates the rule.
+    """
+
     name: str
     description: str
     rationale: str
@@ -43,6 +57,17 @@ class QualityRule:
 
 @dataclass
 class QualityResult:
+    """!
+    @brief Outcome of `run_quality_audit`.
+    @par Fields
+    - `clean`: rows that pass every rule, re-indexed from 0.
+    - `clean_mask`: boolean Series on the input index, `True` for rows that pass every rule.
+    - `input_valid_mask`: boolean Series on the input index, `True` for rows that pass all
+      input rules (label rules ignored).
+    - `report`: JSON-friendly summary with row counts, per-rule statistics, the filtering
+      waterfall, missing values per column and, when labels exist, target summaries.
+    """
+
     clean: pd.DataFrame
     clean_mask: pd.Series
     input_valid_mask: pd.Series
@@ -50,10 +75,36 @@ class QualityResult:
 
 
 def _in_bbox(lon: pd.Series, lat: pd.Series, bbox: dict) -> pd.Series:
+    """!
+    @brief Test whether points lie inside a longitude/latitude bounding box (bounds inclusive).
+    @param lon Longitudes.
+    @param lat Latitudes.
+    @param bbox Mapping with `lon_min`, `lon_max`, `lat_min` and `lat_max`.
+    @return Boolean Series, `True` where the point is inside the box.
+    @throws KeyError If a bound is missing from `bbox`.
+    """
     return lon.between(bbox["lon_min"], bbox["lon_max"]) & lat.between(bbox["lat_min"], bbox["lat_max"])
 
 
 def build_rules(df: pd.DataFrame, config: Config) -> list[QualityRule]:
+    """!
+    @brief Build every quality rule and evaluate its mask on `df`.
+
+    Input rules (always built): `missing_values`, `duplicate_records` (identical on every
+    column except `id`; the first occurrence is kept), `invalid_coordinates` (pickup or
+    drop-off outside the configured bounding box), `invalid_passenger_count` and
+    `degenerate_distance` (haversine distance below `min_distance_km`).
+
+    Label rules (only when `trip_duration` is present): `invalid_timestamps` (drop-off not
+    after pickup, or recorded duration differing from `trip_duration` by more than 1 s),
+    `too_short_duration`, `extreme_duration` and `implausible_speed` (straight-line distance
+    over duration, duration clipped at 1 s).
+    @param df Raw trips; needs `id` and the `REQUIRED_COLUMNS`, plus `dropoff_datetime` when
+           `trip_duration` is present.
+    @param config Project configuration with a `data_quality` section.
+    @return Rules in evaluation order: input rules first, then label rules.
+    @throws KeyError If a required column or config entry is missing.
+    """
     q = config["data_quality"]
     bbox = q["bbox"]
     has_target = "trip_duration" in df.columns
@@ -142,6 +193,18 @@ def build_rules(df: pd.DataFrame, config: Config) -> list[QualityRule]:
 
 
 def run_quality_audit(df: pd.DataFrame, config: Config) -> QualityResult:
+    """!
+    @brief Apply all quality rules in order and summarise what each one removes.
+
+    For each rule the report records how many rows it flags on its own (`flagged`,
+    `flagged_pct`) and how many it removes on top of the earlier rules
+    (`removed_incrementally`); the `waterfall` lists the remaining row count after each
+    step. Only rules with `uses_target == False` contribute to the input-valid mask.
+    @param df Raw trips (see `build_rules` for the required columns).
+    @param config Project configuration with a `data_quality` section.
+    @return A `QualityResult` with the clean rows, both masks and the report.
+    @throws KeyError If a required column or config entry is missing.
+    """
     rules = build_rules(df, config)
     n = len(df)
 
@@ -184,6 +247,13 @@ def run_quality_audit(df: pd.DataFrame, config: Config) -> QualityResult:
 
 
 def _describe(s: pd.Series) -> dict:
+    """!
+    @brief Summary statistics of a numeric Series (used for the target distribution).
+    @param s Numeric values, e.g. `trip_duration` in seconds.
+    @return Dict with `mean`, `std`, `min`, `max`, `skew`, `log1p_skew` (skew after
+            `log1p`) and the percentiles `p1`, `p5`, `p25`, `p50`, `p75`, `p95`, `p99`.
+    @throws None.
+    """
     qs = s.quantile([0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99]).to_dict()
     return {
         "mean": float(s.mean()),

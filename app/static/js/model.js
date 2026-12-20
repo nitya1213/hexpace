@@ -1,3 +1,13 @@
+/**
+ * @file app/static/js/model.js
+ * @brief Model Insights page: split timeline, final metrics, model progression, experiments,
+ *        residual diagnostics, global and local SHAP explanations, and leakage checks.
+ *
+ * Loads `/api/model` (and `/api/examples` for the local SHAP section) and renders everything into the
+ * page; if the model payload cannot be loaded an error state is shown in `#timeline`.
+ *
+ * @author nitya
+ */
 (async function () {
   "use strict";
   const { api, fmt, $, el, plot, C, escapeHtml, showError, segmented } = window.MMI;
@@ -13,11 +23,24 @@
 
   /* ------------------------------------------------------------ timeline + final metrics */
   const s = card.splits;
+  /**
+   * @brief Format an ISO date (optionally shifted by whole days) as a short UTC label such as `Jan 1`.
+   * @param iso Date as `YYYY-MM-DD`.
+   * @param offset Days to add (default 0; negative for earlier dates).
+   * @return The formatted date string.
+   * @throws None.
+   */
   const day = (iso, offset = 0) => {
     const d = new Date(`${iso}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + offset);
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   };
+  /**
+   * @brief Format a split's date range as `start – end`.
+   * @param r Split object with ISO `start` and `end` dates.
+   * @return The formatted range.
+   * @throws None.
+   */
   const span = (r) => `${day(r.start)} – ${day(r.end)}`;
   const segs = [
     ["warm", "Warm-up", `Jan 1 – ${day(s.fit.start, -1)}`, "history maturing"],
@@ -37,6 +60,12 @@
 
   /* ------------------------------------------------------------ progression */
   const comp = exp.comparison;
+  /**
+   * @brief Bar label for a model comparison row: model name plus the first word of its stage.
+   * @param r Comparison row with `model` and `stage`.
+   * @return The label string.
+   * @throws None.
+   */
   const label = (r) => `${r.model} · ${r.stage.split(" ")[0]}`;
   plot("progression", [{
     type: "bar", orientation: "h", y: comp.map(label), x: comp.map((r) => r.val_rmsle),
@@ -72,6 +101,12 @@
   $("#target-table").innerHTML = `<thead><tr><th>Target</th><th class="n">RMSLE</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">MedAE</th><th class="n">bias</th></tr></thead><tbody>` +
     exp.target_transform.map((r) => `<tr class="${r.target.startsWith("log") ? "hl" : ""}"><td>${escapeHtml(r.target)}</td><td class="n">${fmt.num(r.val_rmsle, 4)}</td><td class="n">${fmt.num(r.val_mae_s, 1)} s</td><td class="n">${fmt.num(r.val_rmse_s, 1)} s</td><td class="n">${fmt.num(r.val_medae_s, 1)} s</td><td class="n">${fmt.num(r.val_bias_s, 1)} s</td></tr>`).join("") + "</tbody>";
 
+  /**
+   * @brief Fill `#tune-table` with the hyper-parameter search trials of one model family (best trial highlighted).
+   * @param family Key into `experiments.tuning`, e.g. `lightgbm`.
+   * @return None.
+   * @throws TypeError If the family has no tuning results.
+   */
   function tuneTable(family) {
     const t = exp.tuning[family];
     const keys = Object.keys(t.best_params);
@@ -89,6 +124,12 @@
     { bargap: 0.05, margin: { l: 52, r: 10, t: 6, b: 40 }, xaxis: { title: { text: "log(predicted / actual)" } }, yaxis: { tickformat: "~s" },
       shapes: [{ type: "line", x0: 0, x1: 0, yref: "paper", y0: 0, y1: 1, line: { color: C.amber, width: 1.5 } }] });
 
+  /**
+   * @brief `toMin(k)`: one calibration-bin column converted from seconds to minutes.
+   * @param k Column name of the calibration rows, e.g. `pred_median_s`.
+   * @return Array of minutes, one per calibration bin.
+   * @throws None.
+   */
   const cb = M.calibration, toMin = (k) => cb.map((r) => r[k] / 60);
   const lim = Math.max(...toMin("pred_median_s"), ...toMin("actual_p75_s")) * 1.05;
   plot("calib", [
@@ -98,6 +139,15 @@
     { x: [0, lim], y: [0, lim], mode: "lines", line: { color: C.muted, dash: "dash", width: 1 }, name: "perfect", type: "scatter", hoverinfo: "skip" },
   ], { margin: { l: 52, r: 10, t: 30, b: 40 }, xaxis: { title: { text: "predicted (min)" }, range: [0, lim] }, yaxis: { title: { text: "actual (min)" }, range: [0, lim] } });
 
+  /**
+   * @brief Bar chart of geometric-mean bias per segment (red = over-predicts, blue = under-predicts).
+   * @param id Chart element id.
+   * @param rows Segment rows with `bias_log` and the segment column.
+   * @param key Segment column used for the x axis.
+   * @param tick Optional x-axis layout overrides.
+   * @return The promise returned by `plot`.
+   * @throws None.
+   */
   const biasBar = (id, rows, key, tick) => plot(id, [{
     type: "bar", x: rows.map((r) => r[key]), y: rows.map((r) => (Math.exp(r.bias_log) - 1)),
     marker: { color: rows.map((r) => (r.bias_log >= 0 ? "rgba(251,113,133,0.8)" : "rgba(56,189,248,0.8)")) },
@@ -117,6 +167,11 @@
   const bs = M.beeswarm;
   const bsTraces = bs.map((f, i) => {
     let seed = i * 9973 + 1;
+    /**
+     * @brief Deterministic Park-Miller pseudo-random generator used to jitter beeswarm points vertically.
+     * @return A number in (0, 1); advances `seed`.
+     * @throws None.
+     */
     const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     return {
       type: "scattergl", mode: "markers", x: f.shap, y: f.shap.map(() => i + (rand() - 0.5) * 0.62),
@@ -137,6 +192,12 @@
   const list = await api("/api/examples");
   const sel = $("#example-select");
   list.examples.forEach((e) => sel.appendChild(el("option", { value: e.id }, escapeHtml(`${e.pickup_datetime} · ${e.pickup_zone} → ${e.dropoff_zone} · ${fmt.num(e.distance_km, 1)} km`))));
+  /**
+   * @brief Load one stored example trip and show its actual vs predicted duration, SHAP waterfall and contribution table.
+   * @param id Example id from `/api/examples`.
+   * @return Promise that resolves once the example is rendered.
+   * @throws Error The promise rejects if the example request fails.
+   */
   async function showExample(id) {
     const ex = await api(`/api/examples/${id}`);
     const errPct = (ex.pred_s / ex.actual_s - 1) * 100;

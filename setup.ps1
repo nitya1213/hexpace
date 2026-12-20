@@ -16,6 +16,10 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\setup.ps1
+.NOTES
+  @file setup.ps1
+  @brief One-command environment setup for Windows.
+  @author nitya
 #>
 param(
     [switch]$Recreate,

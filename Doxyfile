@@ -1,0 +1,48 @@
+# Doxygen configuration for hexpace. Build with:  doxygen Doxyfile   (output: docs/api/html/index.html)
+# Only settings that differ from Doxygen's defaults are listed.
+
+PROJECT_NAME           = hexpace
+PROJECT_NUMBER         = 1.0.0
+PROJECT_BRIEF          = "NYC taxi trip-duration prediction with calibrated uncertainty and H3 mobility zones"
+OUTPUT_DIRECTORY       = docs/api
+CREATE_SUBDIRS         = NO
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = .
+
+# Python sources use """! docstrings; JavaScript uses /** */ blocks.
+OPTIMIZE_OUTPUT_JAVA   = YES
+EXTENSION_MAPPING      = js=JavaScript
+MARKDOWN_SUPPORT       = YES
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_PRIV_VIRTUAL   = YES
+SORT_MEMBER_DOCS       = NO
+
+INPUT                  = docs/mainpage.md run.py src app/routes app/services app/app.py app/__init__.py app/static/js scripts tests
+FILE_PATTERNS          = *.py *.js *.md
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */__pycache__/* */vendor/*
+# These page scripts are wrapped in `(async function () { ... })()`, which Doxygen's JavaScript parser
+# reads as a function named "async"; their comments stay in the code but are not part of the HTML.
+EXCLUDE                = app/static/js/model.js app/static/js/overview.js app/static/js/reliability.js app/static/js/zones.js
+USE_MDFILE_AS_MAINPAGE = docs/mainpage.md
+
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+
+GENERATE_HTML          = YES
+GENERATE_TREEVIEW      = YES
+HTML_COLORSTYLE        = LIGHT
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_LOGFILE           = logs/doxygen-warnings.log

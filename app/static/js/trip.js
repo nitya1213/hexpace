@@ -1,3 +1,14 @@
+/**
+ * @file app/static/js/trip.js
+ * @brief Trip Intelligence page: trip form with presets and a click-to-set pick map, and the prediction
+ *        result (ETA and quantiles, zones, caveats, reliability profile, day profile, SHAP explanation
+ *        and route map).
+ *
+ * Posts the form to `/api/predict`. Validation errors (HTTP 422) are shown next to the fields; other
+ * failures are shown in `#form-error`. A prediction for the default form values is made on load.
+ *
+ * @author nitya
+ */
 (function () {
   "use strict";
   const { api, fmt, $, $$, el, plot, C, escapeHtml, segmented, mapLayout, hexTrace } = window.MMI;
@@ -14,17 +25,41 @@
   let pickMode = "pickup";
 
   /* ------------------------------------------------------------ form helpers */
+  /**
+   * @brief Write a coordinate pair into the pickup or drop-off inputs (5 decimals).
+   * @param side `pickup` or `dropoff`.
+   * @param lat Latitude.
+   * @param lon Longitude.
+   * @return None.
+   * @throws None.
+   */
   function setPoint(side, lat, lon) {
     $(`#${side}_lat`).value = Number(lat).toFixed(5);
     $(`#${side}_lon`).value = Number(lon).toFixed(5);
   }
+  /**
+   * @brief Read the current form values for every field in `FIELDS`.
+   * @return Object mapping field name to its input value (strings), as sent to `/api/predict`.
+   * @throws None.
+   */
   function values() {
     return Object.fromEntries(FIELDS.map((f) => [f, $(`#${f}`).value]));
   }
+  /**
+   * @brief Clear all field error messages and invalid-input highlighting.
+   * @return None.
+   * @throws None.
+   */
   function clearErrors() {
     $$(".field-error").forEach((n) => (n.textContent = ""));
     $$(".input").forEach((n) => n.classList.remove("invalid"));
   }
+  /**
+   * @brief Show validation messages next to their fields and mark the inputs invalid.
+   * @param fields Object mapping field name to error message (the `fields` of a 422 response).
+   * @return None.
+   * @throws None.
+   */
   function showErrors(fields) {
     Object.entries(fields).forEach(([k, msg]) => {
       const box = document.querySelector(`.field-error[data-for="${k}"]`);
@@ -63,6 +98,17 @@
 
   /* ------------------------------------------------------------ pick map */
   let zones = null, geojson = null;
+  /**
+   * @fn drawPickMap()
+   * @brief Draw the pick map: all profiled hexagons (clickable), the straight pickup to drop-off line and
+   *        both markers. Zones are loaded on first use; the user's viewport is kept between redraws.
+   *
+   * On the first draw it binds relayout (remember viewport) and click (set the point selected by the
+   * pick-mode control to the clicked zone's centre, then redraw).
+   *
+   * @return Promise that resolves once the map is drawn.
+   * @throws Error The promise rejects if the zone or GeoJSON request fails.
+   */
   async function drawPickMap() {
     if (!zones) [zones, geojson] = await Promise.all([api("/api/zones"), api("/api/zones/geojson")]);
     const v = values();
@@ -98,6 +144,12 @@
   /* ------------------------------------------------------------ predict */
   $("#trip-form").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
 
+  /**
+   * @fn submit()
+   * @brief Send the form to `/api/predict` and render the result; disables the button while scoring.
+   * @return Promise that resolves when the request has finished.
+   * @throws None. Validation errors are shown per field and other errors in `#form-error`.
+   */
   async function submit() {
     clearErrors();
     const btn = $("#predict-btn");
@@ -116,6 +168,13 @@
   }
 
   /* ------------------------------------------------------------ render */
+  /**
+   * @brief Render a prediction response: ETA cells, pickup/drop-off zone cards, caveats, the
+   *        reliability and day profiles, the SHAP waterfall and table, and the route map.
+   * @param res Response body of `/api/predict`.
+   * @return None.
+   * @throws None.
+   */
   function render(res) {
     $("#result-empty").style.display = "none";
     $("#result").style.display = "";
@@ -132,6 +191,14 @@
         <div class="eta-value">${fmt.min(q["0.9"])}<small>min</small></div>
         <div class="eta-note">+${fmt.min(buffer)} min buffer over the median · P80 ${fmt.min(q["0.8"])} min</div></div>`;
 
+    /*
+     * @brief HTML card for a pickup or drop-off zone (name, borough and cluster, or an unprofiled note).
+     * @param z Zone info from the response.
+     * @param label Card label, e.g. `Pickup`.
+     * @param pin CSS modifier class for the pin dot (`pick` or `drop`).
+     * @return HTML string.
+     * @throws None.
+     */
     const zc = (z, label, pin) => `<div class="zone-card"><div class="kicker"><span class="pin ${pin}"></span> ${label}</div>
       <h4>${escapeHtml(z.profiled ? z.taxi_zone : "Unprofiled zone")}</h4>
       <div class="sub">${z.profiled ? `${escapeHtml(z.borough)} · ${escapeHtml(z.cluster_name)}` : `H3 ${z.h3} · fewer than 100 trips`}</div></div>`;
@@ -148,8 +215,21 @@
     drawRouteMap(res);
   }
 
+  /**
+   * @brief Draw the reliability profile: the model's P10-P90 band with P50/P80 marks and point estimate,
+   *        the route's historical spread when available, and the actual duration if known.
+   * @param res Response body of `/api/predict`.
+   * @return None.
+   * @throws None.
+   */
   function drawReliability(res) {
     const q = res.quantiles_s, h = res.route_history;
+    /*
+     * @brief Convert seconds to minutes.
+     * @param s Seconds.
+     * @return Minutes.
+     * @throws None.
+     */
     const m = (s) => s / 60;
     const rows = ["Model forecast"];
     const traces = [
@@ -183,7 +263,20 @@
     });
   }
 
+  /**
+   * @brief Draw predicted P10-P90 band, P50, P90 and point estimate for the same trip at every pickup
+   *        hour, with the selected hour marked.
+   * @param res Response body of `/api/predict` (uses `day_profile` and `input.pickup_datetime`).
+   * @return None.
+   * @throws None.
+   */
   function drawDayProfile(res) {
+    /*
+     * @brief `m(a)`: convert an array of seconds to minutes.
+     * @param a Array of seconds.
+     * @return Array of minutes.
+     * @throws None.
+     */
     const d = res.day_profile, m = (a) => a.map((s) => s / 60);
     const hour = parseInt(res.input.pickup_datetime.slice(11, 13), 10);
     plot("day-profile", [
@@ -200,6 +293,12 @@
     });
   }
 
+  /**
+   * @brief Draw the pickup and drop-off points and the straight line between them, zoomed to the trip distance.
+   * @param res Response body of `/api/predict`.
+   * @return None.
+   * @throws None.
+   */
   function drawRouteMap(res) {
     const i = res.input;
     const midLat = (i.pickup_lat + i.dropoff_lat) / 2, midLon = (i.pickup_lon + i.dropoff_lon) / 2;

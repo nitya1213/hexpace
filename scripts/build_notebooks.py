@@ -1,10 +1,16 @@
-"""Generate the analysis notebooks in ``notebooks/`` from source.
+"""!
+@file scripts/build_notebooks.py
+@brief Generate the analysis notebooks in `notebooks/` from source.
 
-Notebooks are generated (not hand-edited) so they stay in sync with ``src/`` and are reviewable
+Notebooks are generated (not hand-edited) so they stay in sync with `src/` and are reviewable
 as Python. Numbers in the notebooks are computed when they are executed — never typed in.
 
+@code
     python scripts/build_notebooks.py            # write notebooks
     python scripts/build_notebooks.py --execute  # write and execute (needs data + trained artifacts)
+@endcode
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -48,10 +54,22 @@ pd.set_option("display.width", 160, "display.max_columns", 30, "display.float_fo
 
 
 def md(text: str):
+    """!
+    @brief Create a markdown notebook cell.
+    @param text Markdown source; leading and trailing whitespace is stripped.
+    @return An `nbformat` markdown cell.
+    @throws None.
+    """
     return nbf.v4.new_markdown_cell(text.strip())
 
 
 def code(text: str):
+    """!
+    @brief Create a code notebook cell.
+    @param text Python source; leading and trailing whitespace is stripped.
+    @return An `nbformat` code cell.
+    @throws None.
+    """
     return nbf.v4.new_code_cell(text.strip())
 
 
@@ -454,6 +472,15 @@ NOTEBOOKS = {
 
 
 def main() -> None:
+    """!
+    @brief Write every notebook in `NOTEBOOKS` to `notebooks/`, optionally executing it first.
+
+    `--only` keeps notebooks whose file name contains any of the given substrings; `--execute`
+    runs each notebook with a Python 3 kernel (30 min timeout per cell) before writing it.
+    @return None.
+    @throws SystemExit On invalid arguments.
+    @throws nbconvert.preprocessors.CellExecutionError If a cell fails while executing.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--only", nargs="*")

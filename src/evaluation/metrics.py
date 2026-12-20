@@ -1,4 +1,11 @@
-"""Regression and interval metrics. All inputs are in seconds unless stated."""
+"""!
+@file src/evaluation/metrics.py
+@brief Regression and interval metrics.
+
+All inputs are in seconds unless stated.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -7,6 +14,18 @@ import pandas as pd
 
 
 def regression_metrics(y_true, y_pred) -> dict:
+    """!
+    @brief Point-prediction error metrics in seconds and log space.
+
+    Predictions are clipped to at least 1 second before scoring.
+
+    @param y_true Observed durations in seconds (must be positive for the percentage metrics).
+    @param y_pred Predicted durations in seconds.
+    @return Dict with `n`, `mae_s`, `rmse_s`, `medae_s`, `rmsle`, `mape_pct`, `median_ape_pct`,
+            `bias_s` (mean of prediction minus actual) and `within_20pct` (share with absolute
+            percentage error `<= 20%`).
+    @throws ValueError If the arrays cannot be broadcast together.
+    """
     y_true = np.asarray(y_true, dtype=float)
     y_pred = np.clip(np.asarray(y_pred, dtype=float), 1.0, None)
     err = y_pred - y_true
@@ -27,12 +46,28 @@ def regression_metrics(y_true, y_pred) -> dict:
 
 
 def pinball_loss(y_true, y_q, alpha: float) -> float:
+    """!
+    @brief Mean pinball (quantile) loss of a quantile prediction.
+    @param y_true Observed values.
+    @param y_q Predicted `alpha` quantile.
+    @param alpha Quantile level in `(0, 1)`.
+    @return Mean of `max(alpha * d, (alpha - 1) * d)` with `d = y_true - y_q`.
+    @throws ValueError If the arrays cannot be broadcast together.
+    """
     diff = np.asarray(y_true, dtype=float) - np.asarray(y_q, dtype=float)
     return float(np.mean(np.maximum(alpha * diff, (alpha - 1) * diff)))
 
 
 def interval_metrics(y_true, quantile_preds: dict[float, np.ndarray]) -> dict:
-    """Empirical coverage and pinball loss per quantile, plus 80% central interval width."""
+    """!
+    @brief Empirical coverage and pinball loss per quantile, plus the 80% central interval.
+    @param y_true Observed durations in seconds.
+    @param quantile_preds Quantile level -> predicted quantile in seconds.
+    @return Dict with `quantiles` (keyed by `str(alpha)`: `target_coverage`, `empirical_coverage`,
+            `pinball_loss_s`) and, when levels 0.1 and 0.9 are present, `central_80` with
+            `coverage`, `mean_width_s` and `median_width_s`.
+    @throws ValueError If the arrays cannot be broadcast together.
+    """
     y_true = np.asarray(y_true, dtype=float)
     out = {"quantiles": {}}
     for alpha, pred in sorted(quantile_preds.items()):
@@ -52,7 +87,18 @@ def interval_metrics(y_true, quantile_preds: dict[float, np.ndarray]) -> dict:
 
 
 def error_distribution(y_true, y_pred, bins: int = 60) -> dict:
-    """Histogram of log-ratio errors (positive = over-prediction)."""
+    """!
+    @brief Histogram of log-ratio errors `log(pred / actual)` (positive = over-prediction).
+
+    Predictions are clipped to at least 1 second. The histogram covers `[-2, 2]` with values
+    outside clipped into the end bins; shares and percentiles use the unclipped ratios.
+
+    @param y_true Observed durations in seconds.
+    @param y_pred Predicted durations in seconds.
+    @param bins Number of histogram bins.
+    @return Dict with `edges`, `counts`, `share_over`, `share_under`, `p05` and `p95`.
+    @throws ValueError If the arrays cannot be broadcast together or are empty.
+    """
     log_ratio = np.log(np.clip(np.asarray(y_pred, float), 1, None) / np.asarray(y_true, float))
     clipped = np.clip(log_ratio, -2, 2)
     counts, edges = np.histogram(clipped, bins=bins, range=(-2, 2))
@@ -67,10 +113,19 @@ def error_distribution(y_true, y_pred, bins: int = 60) -> dict:
 
 
 def segment_table(df: pd.DataFrame, by: str | list[str], min_n: int = 1) -> pd.DataFrame:
-    """Per-segment error and uncertainty table.
+    """!
+    @brief Per-segment error and uncertainty table.
 
-    Expects columns ``y``, ``pred`` and optionally ``q10``, ``q50``, ``q80``, ``q90``.
-    ``bias_log`` > 0 means systematic over-prediction.
+    Expects columns `y` and `pred`. When `q10`, `q50` and `q90` are all present, quantile
+    columns (`q50_median_s`, `q90_median_s`, `interval_width_s`, `uncertainty_ratio` = mean of
+    `q90 / q50`, `coverage_90`) are added. `bias_log` > 0 means systematic over-prediction.
+
+    @param df Prediction frame (one row per trip).
+    @param by Column or columns to group by (unobserved categories are dropped).
+    @param min_n Minimum number of trips for a segment to be kept.
+    @return One row per segment with `n`, `actual_median_s`, `actual_p90_s`, `pred_median_s`,
+            `mae_s`, `median_ape_pct`, `bias_log`, `rmsle` and optional quantile columns.
+    @throws KeyError If `y`, `pred` or a grouping column is missing.
     """
     d = df.assign(
         abs_err=(df["pred"] - df["y"]).abs(),

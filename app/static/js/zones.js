@@ -1,3 +1,14 @@
+/**
+ * @file app/static/js/zones.js
+ * @brief Zones page: cluster map with borough and layer filters, cluster list and profile
+ *        (centroid, hourly patterns, model error, composition), and clustering diagnostics
+ *        (k sweep, DBSCAN sweep, H3 resolution choice, borough summary).
+ *
+ * Loads `/api/zones`, `/api/zones/geojson`, `/api/clusters` and `/api/model`; if any fails an error is
+ * shown over the map.
+ *
+ * @author nitya
+ */
 (async function () {
   "use strict";
   const { api, fmt, $, el, plot, C, CLUSTER_COLORS, escapeHtml, showError } = window.MMI;
@@ -11,6 +22,12 @@
   }
   window.MMI_ZONE_RES = zones.resolution;
   const profiles = clusters.profiles;
+  /**
+   * @brief Colour of a cluster (cycles through `CLUSTER_COLORS`).
+   * @param c Cluster id.
+   * @return CSS colour string.
+   * @throws None.
+   */
   const colorOf = (c) => CLUSTER_COLORS[c % CLUSTER_COLORS.length];
   const FEATURE_LABELS = {
     log_trips: "Trip volume", log_median_distance_km: "Trip distance", median_speed_kmh: "Pace",
@@ -56,6 +73,13 @@
   });
 
   /* ------------------------------------------------------------ profile */
+  /**
+   * @brief Show one cluster's profile: title, key stats, centroid z-scores, hourly trip share and pace
+   *        against the other clusters, error per cluster (this one highlighted), borough mix and busiest zones.
+   * @param c Cluster id.
+   * @return None.
+   * @throws TypeError If no profile exists for `c`.
+   */
   function renderProfile(c) {
     const p = profiles.find((x) => x.cluster === c);
     const color = colorOf(c);
@@ -90,6 +114,12 @@
     ], { showlegend: false, margin: { l: 44, r: 10, t: 6, b: 34 }, xaxis: { dtick: 3, title: { text: "pickup hour" } }, yaxis: { title: { text: "km/h" } } });
 
     const names = profiles.map((x) => x.name);
+    /**
+     * @brief One June model-error metric for every cluster, in profile order.
+     * @param k Metric key of `model_error`, e.g. `rmsle`.
+     * @return Array of values (`undefined` where a cluster has no error stats).
+     * @throws None.
+     */
     const metric = (k) => profiles.map((x) => (x.model_error || {})[k]);
     plot("cluster-error", [
       { type: "bar", x: names, y: metric("rmsle"), name: "RMSLE", marker: { color: profiles.map((x) => (x.cluster === c ? colorOf(x.cluster) : "rgba(122,135,163,0.35)")) }, hovertemplate: "%{x}<br>RMSLE %{y:.3f}<extra></extra>" },

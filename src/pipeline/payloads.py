@@ -1,7 +1,11 @@
-"""Pre-aggregated JSON payloads for the web application.
+"""!
+@file src/pipeline/payloads.py
+@brief Pre-aggregated JSON payloads for the web application.
 
 Everything the app displays is derived here from the real dataset and trained models; the
 app itself never invents numbers. Payloads are small (aggregates, not raw trips).
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -23,6 +27,40 @@ DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 @dataclass
 class PayloadContext:
+    """!
+    @brief Everything the payload builders need from a pipeline run, gathered in one object.
+    @par Fields
+    - `config`: project configuration.
+    - `quality`: data-quality audit report (row counts, waterfall).
+    - `frame`: full feature frame of input-valid trips.
+    - `clean_frame`: clean rows of `frame`.
+    - `splits`: temporal split indices.
+    - `cell_res`: H3 resolution of the model features.
+    - `route_res`: H3 resolution of route endpoints.
+    - `zone_res`: H3 resolution of the zone analytics.
+    - `model_card`: model card (version, features, metrics, models).
+    - `experiments`: raw experiment results (resolution, comparison, tuning, ...).
+    - `leakage`: leakage audit results.
+    - `intervals`: interval metrics and conformal calibration.
+    - `segments`: holdout segment reports (`by_hour`, `by_pickup_zone`, ...).
+    - `routes`: per-route holdout uncertainty, least reliable first.
+    - `route_names`: taxi-zone names and centres of route cells (see `name_cells`).
+    - `simulation`: ETA buffer policy simulation results.
+    - `zone_result`: output of `zone_analysis`.
+    - `cluster_profiles`: output of `cluster_profiles`.
+    - `importance`: global SHAP feature importance table.
+    - `beeswarm`: SHAP beeswarm points for the app.
+    - `explainer_base`: SHAP base value (log space).
+    - `example_rows`: holdout feature rows of the local explanation examples.
+    - `example_sv`: SHAP values of the examples.
+    - `example_actual`: actual durations of the examples (seconds).
+    - `example_pred`: point predictions of the examples (seconds).
+    - `example_q`: quantile predictions of the examples, keyed by alpha.
+    - `test_pred`: holdout prediction frame.
+    - `figures`: static figure paths keyed by name.
+    - `error_hist`: holdout error distribution.
+    """
+
     config: Any
     quality: dict
     frame: pd.DataFrame
@@ -55,6 +93,15 @@ class PayloadContext:
 
 
 def serialize_experiments(exp: dict) -> dict:
+    """!
+    @brief Make the experiments dict JSON-friendly by turning its DataFrames into record lists.
+
+    Converts `resolution.table`, every tuning `trials` table and, if present,
+    `zone_resolution.table`; everything else is copied as is (shallow copy).
+    @param exp Experiments dict as assembled by the training pipeline.
+    @return A new dict with the tables replaced by lists of records.
+    @throws KeyError If `resolution` or `tuning` is missing.
+    """
     out = dict(exp)
     out["resolution"] = {**exp["resolution"], "table": records(exp["resolution"]["table"])}
     out["tuning"] = {k: {**v, "trials": records(v["trials"])} for k, v in exp["tuning"].items()}
@@ -65,6 +112,18 @@ def serialize_experiments(exp: dict) -> dict:
 
 # ------------------------------------------------------------------- overview
 def _overview(ctx: PayloadContext) -> dict:
+    """!
+    @brief Build the overview page payload.
+
+    Includes dataset statistics, headline model metrics, daily trip counts, day-of-week by hour
+    heatmaps (trips, median duration, median straight-line speed), a duration histogram
+    (0-90 min), the data-quality waterfall and seven computed insight cards (peak pace,
+    airport share, lowest-volume day, accuracy, reliability, error hotspot, buffer simulation).
+    @param ctx Pipeline run context.
+    @return Overview payload dict.
+    @throws KeyError If an expected metric, policy or column is missing.
+    @throws StopIteration If the simulation has no uniform 90% buffer policy.
+    """
     cf = ctx.clean_frame
     dur = cf["trip_duration"]
     speed = cf["haversine_km"] / (dur / 3600)
@@ -181,6 +240,15 @@ def _overview(ctx: PayloadContext) -> dict:
 
 # ------------------------------------------------------------------- zones
 def _zones(ctx: PayloadContext) -> tuple[dict, dict]:
+    """!
+    @brief Build the zone map GeoJSON and the zone table payload.
+
+    Holdout pickup-zone error statistics are merged onto the zones with a `test_` prefix.
+    @param ctx Pipeline run context.
+    @return `(geojson, zones)`: the GeoJSON feature collection keyed by `h3`, and a dict with
+            `resolution`, `zones` (properties without geometry), `cluster_names` and `boroughs`.
+    @throws KeyError If an expected column is missing.
+    """
     gdf = ctx.zone_result["zones"].copy()
     err = ctx.segments["by_pickup_zone"].rename(columns={"pickup_zone": "cell"})
     err = err[["cell", "n", "rmsle", "bias_log", "mae_s", "uncertainty_ratio", "coverage_90", "interval_width_s"]]
@@ -197,10 +265,22 @@ def _zones(ctx: PayloadContext) -> tuple[dict, dict]:
 
 
 def _routes(ctx: PayloadContext) -> dict:
+    """!
+    @brief Build the routes payload: the 150 busiest and the 40 least reliable routes.
+    @param ctx Pipeline run context (`routes` is expected sorted least reliable first).
+    @return Dict with `resolution`, `min_trips`, `busiest`, `least_reliable` and `total_routes`.
+    @throws KeyError If a route endpoint is missing from `route_names`.
+    """
     names = ctx.route_names.set_index("cell")
     r = ctx.routes.copy()
 
     def attach(df: pd.DataFrame) -> list[dict]:
+        """!
+        @brief Convert route rows to dicts with endpoint names, coordinates and statistics.
+        @param df Route rows from `ctx.routes`.
+        @return One dict per route.
+        @throws KeyError If a route endpoint is missing from `route_names`.
+        """
         out = []
         for row in df.itertuples(index=False):
             a, b = names.loc[row.route_from], names.loc[row.route_to]
@@ -241,6 +321,12 @@ def _routes(ctx: PayloadContext) -> dict:
 
 
 def _clusters(ctx: PayloadContext) -> dict:
+    """!
+    @brief Build the clusters payload: profiles, K-Means sweep and choice, coherence and DBSCAN results.
+    @param ctx Pipeline run context.
+    @return Clusters payload dict.
+    @throws KeyError If an expected entry of `zone_result` is missing.
+    """
     zr = ctx.zone_result
     return {
         "profiles": ctx.cluster_profiles,
@@ -253,6 +339,16 @@ def _clusters(ctx: PayloadContext) -> dict:
 
 
 def _reliability(ctx: PayloadContext) -> dict:
+    """!
+    @brief Build the reliability payload.
+
+    Contains hour, weekday and distance segment tables, 7 x 24 day/hour matrices of P90/P50
+    ratio, RMSLE and P90 coverage, the top 15 pickup zones by uncertainty and by error, the top
+    15 dropoff zones by error, interval metrics and the buffer simulation.
+    @param ctx Pipeline run context.
+    @return Reliability payload dict.
+    @throws KeyError If an expected segment table or column is missing.
+    """
     seg = ctx.segments
     hw = seg["by_hour_weekday"]
     mat = {m: [[None] * 24 for _ in range(7)] for m in ("uncertainty_ratio", "rmsle", "coverage_90")}
@@ -291,6 +387,16 @@ def _reliability(ctx: PayloadContext) -> dict:
 
 
 def _model(ctx: PayloadContext) -> dict:
+    """!
+    @brief Build the model page payload.
+
+    Contains the model card, serialised experiments, leakage audit, data quality, error
+    distribution, a calibration table over up to 20 prediction quantile bins, SHAP importance
+    (per feature and per group), beeswarm points and bias by distance band and hour.
+    @param ctx Pipeline run context.
+    @return Model payload dict.
+    @throws KeyError If an expected entry or column is missing.
+    """
     exp = serialize_experiments(ctx.experiments)
     tp = ctx.test_pred
     bins = pd.qcut(tp["pred"], 20, duplicates="drop")
@@ -325,6 +431,16 @@ def _model(ctx: PayloadContext) -> dict:
 
 
 def _examples(ctx: PayloadContext, zone_lookup: dict) -> dict:
+    """!
+    @brief Build the local-explanation examples payload.
+
+    For each example trip: inputs, pickup/dropoff zone names, actual and predicted duration,
+    quantiles, the 14 largest SHAP contributions and the summed SHAP of all other features.
+    @param ctx Pipeline run context.
+    @param zone_lookup Mapping of zone cell id to `{"taxi_zone", "borough"}`; unknown cells show `—`.
+    @return Dict with `base_value_log`, `base_seconds` and `examples`.
+    @throws KeyError If an expected column is missing from the example rows.
+    """
     rows, cols = ctx.example_rows, ctx.model_card["features"]
     out = []
     for i in range(len(rows)):
@@ -371,6 +487,17 @@ def _examples(ctx: PayloadContext, zone_lookup: dict) -> dict:
 
 
 def write_app_payloads(art: ArtifactRun, ctx: PayloadContext) -> None:
+    """!
+    @brief Build every app payload and write it as JSON into the run's `app` artifact folder.
+
+    Writes `overview`, `zones_geojson`, `zones`, `routes`, `clusters`, `reliability`, `model`,
+    `examples` and `figures` (figure paths made relative to `artifacts/`).
+    @param art Artifact run to write into.
+    @param ctx Pipeline run context.
+    @return None.
+    @throws KeyError If an expected entry or column is missing.
+    @throws OSError If a payload file cannot be written.
+    """
     geo, zones = _zones(ctx)
     zone_lookup = {
         int(c): {"taxi_zone": z, "borough": b}

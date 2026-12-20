@@ -1,3 +1,12 @@
+/**
+ * @file app/static/js/reliability.js
+ * @brief Reliability page: quantile coverage, uncertainty by hour and weekday, error by distance and
+ *        weekday, least reliable routes and zones, and the buffer-policy simulation.
+ *
+ * Loads `/api/reliability` and `/api/routes`; if either fails an error is shown in `#coverage-strip`.
+ *
+ * @author nitya
+ */
 (async function () {
   "use strict";
   const { api, fmt, $, plot, C, escapeHtml, showError, segmented, SCALES, mapLayout } = window.MMI;
@@ -21,6 +30,12 @@
   $("#coverage-strip").innerHTML = cells.map((i) => `<div class="instrument"><div class="kicker">${i.k}</div><div class="value">${i.v}</div><div class="sub">${i.s}</div><div class="bar"><i style="width:${i.bar * 100}%"></i></div></div>`).join("");
 
   /* ------------------------------------------------------------ by hour */
+  /**
+   * @brief `m(k)`: one by-hour column converted from seconds to minutes.
+   * @param k Column name of the by-hour rows, e.g. `q50_median_s`.
+   * @return Array of minutes, one per pickup hour.
+   * @throws None.
+   */
   const bh = rel.by_hour, h = bh.map((r) => r.pickup_hour), m = (k) => bh.map((r) => r[k] / 60);
   plot("by-hour", [
     { x: h, y: m("q90_median_s"), mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false, type: "scatter" },
@@ -38,6 +53,12 @@
   /* ------------------------------------------------------------ heatmap */
   const hw = rel.hour_weekday;
   const hwCfg = { uncertainty_ratio: [SCALES.uncertainty, ".2f"], rmsle: [SCALES.error, ".3f"], coverage_90: [SCALES.duration, ".1%"] };
+  /**
+   * @brief Draw the hour-by-weekday reliability heatmap for one metric.
+   * @param k Key of `hwCfg`: `uncertainty_ratio`, `rmsle` or `coverage_90`.
+   * @return None.
+   * @throws None.
+   */
   function drawHw(k) {
     plot("hw-heat", [{
       type: "heatmap", z: hw[k], x: [...Array(24).keys()].map((x) => `${String(x).padStart(2, "0")}h`), y: hw.days,
@@ -58,6 +79,14 @@
   ], { barmode: "group", margin: { l: 44, r: 10, t: 30, b: 34 }, yaxis: { tickformat: ".0%", range: [0, 1] }, hovermode: "x unified" });
 
   /* ------------------------------------------------------------ distance / weekday */
+  /**
+   * @brief Combined chart of RMSLE bars and mean P90/P50 line (second axis) per segment.
+   * @param id Chart element id.
+   * @param rows Segment rows with `rmsle`, `uncertainty_ratio` and the segment column.
+   * @param key Segment column used for the x axis.
+   * @return None.
+   * @throws None.
+   */
   function errSpread(id, rows, key) {
     plot(id, [
       { type: "bar", x: rows.map((r) => r[key]), y: rows.map((r) => r.rmsle), name: "RMSLE", marker: { color: C.rose, opacity: 0.8 } },
@@ -74,6 +103,13 @@
   const lr = routes.least_reliable;
   $("#routes-sub").textContent = `${routes.total_routes} H3 r${routes.resolution} routes had ≥ ${routes.min_trips} June trips. Ranked by mean P90/P50; the buffer column is how much longer the conservative estimate is than the median.`;
   const rmin = Math.min(...lr.map((r) => r.uncertainty_ratio)), rmax = Math.max(...lr.map((r) => r.uncertainty_ratio));
+  /**
+   * @brief Colour for a route's P90/P50 ratio, linearly interpolated from `C.rampFrom` to `C.rampTo`
+   *        across the range of the listed routes.
+   * @param v P90/P50 ratio.
+   * @return CSS `rgb(...)` colour string.
+   * @throws None.
+   */
   const colorFor = (v) => {
     const t = (v - rmin) / Math.max(rmax - rmin, 1e-9);
     const a = C.rampFrom, b = C.rampTo;
@@ -89,6 +125,15 @@
     lr.map((r) => `<tr><td style="font-size:12px;line-height:1.35">${escapeHtml(r.from_zone)}<div class="muted">→ ${escapeHtml(r.to_zone)}</div></td><td class="n">${r.n}</td><td class="n">${fmt.min(r.q50_median_s)}</td><td class="n">${fmt.min(r.q90_median_s)}</td><td class="n">+${fmt.min(r.buffer_s)}</td><td class="n" style="color:${colorFor(r.uncertainty_ratio)}">${fmt.num(r.uncertainty_ratio)}</td><td class="n">${fmt.pct(r.coverage_90, 0)}</td></tr>`).join("") + "</tbody>";
 
   /* ------------------------------------------------------------ zone tables */
+  /**
+   * @brief Fill a zone ranking table with the first 10 rows: zone, trips, the ranking metric and bias.
+   * @param id Selector of the table element, e.g. `#z-err`.
+   * @param rows Zone rows with `taxi_zone`, `borough`, `h3`, `n`, `bias_log` and the metric column.
+   * @param key Metric column (`rmsle` or `uncertainty_ratio`); also picks the column header.
+   * @param f Formatter for the metric value.
+   * @return None.
+   * @throws None.
+   */
   function zoneTable(id, rows, key, f) {
     $(id).innerHTML = `<thead><tr><th>Zone</th><th class="n">trips</th><th class="n">${key === "rmsle" ? "RMSLE" : "P90/P50"}</th><th class="n">bias</th></tr></thead><tbody>` +
       rows.slice(0, 10).map((r) => `<tr><td>${escapeHtml(r.taxi_zone || r.h3)}<div class="muted" style="font-size:11px">${escapeHtml(r.borough || "")} · <span class="mono">hex ${escapeHtml(r.h3.replace(/f+$/, "").slice(-4))}</span></div></td><td class="n">${fmt.int(r.n)}</td><td class="n">${f(r[key])}</td><td class="n">${fmt.signedPct(r.bias_log)}</td></tr>`).join("") + "</tbody>";

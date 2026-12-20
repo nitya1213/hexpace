@@ -1,6 +1,10 @@
-"""Zone-level aggregation, H3 geometry and enrichment with official TLC taxi zones.
+"""!
+@file src/geospatial/zones.py
+@brief Zone-level aggregation, H3 geometry and enrichment with official TLC taxi zones.
 
 Heavy geometry work happens once per *zone* (a few thousand H3 cells), never per trip.
+
+@author nitya
 """
 
 from __future__ import annotations
@@ -24,10 +28,22 @@ SQFT_PER_SQKM = 10_763_910.4
 
 
 def zone_profiles(trips: pd.DataFrame, cell_col: str, dropoff_col: str) -> pd.DataFrame:
-    """Mobility characteristics of trips *originating* in each zone.
+    """!
+    @brief Mobility characteristics of trips *originating* in each zone.
 
-    ``trips`` needs: cell columns, trip_duration, haversine_km, pickup_hour, is_peak_*,
-    is_weekend, is_night, pickup_airport.
+    `trips` needs: the cell columns, `trip_duration`, `haversine_km`, `pickup_hour`,
+    `is_peak_morning`, `is_peak_evening`, `is_weekend`, `is_night` and `pickup_airport`.
+    Speed is straight-line distance over duration. `peak_slowdown` is weekday-midday
+    (10:00-15:59) median speed divided by commute-peak median speed (> 1 means slower in peaks;
+    `NaN` when either is unavailable). `dropoffs` counts trips ending in the zone.
+
+    @param trips Trip frame.
+    @param cell_col Pickup zone column to group by.
+    @param dropoff_col Dropoff zone column used for `dropoffs`.
+    @return One row per pickup zone with `cell`, `trips`, duration, distance and speed statistics,
+            `speed_variability` (std of log speed), `peak_share`, `night_share`, `weekend_share`,
+            `airport_share`, `peak_slowdown` and `dropoffs`.
+    @throws KeyError If a required column is missing.
     """
     d = trips.assign(
         speed_kmh=trips["haversine_km"] / (trips["trip_duration"] / 3600.0),
@@ -60,6 +76,13 @@ def zone_profiles(trips: pd.DataFrame, cell_col: str, dropoff_col: str) -> pd.Da
 
 
 def cells_geodataframe(cells: pd.Series | np.ndarray) -> gpd.GeoDataFrame:
+    """!
+    @brief Build hexagon polygons and centroids for H3 cells.
+    @param cells H3 cell ids (integer form, converted with `cell_to_str`).
+    @return GeoDataFrame in WGS84 with `cell`, `h3` (string id), `center_lat`, `center_lon` and the
+            hexagon `geometry`.
+    @throws ValueError If a value is not a valid H3 cell (raised by `h3`).
+    """
     ids = [cell_to_str(c) for c in cells]
     polys = [Polygon([(lng, lat) for lat, lng in h3.cell_to_boundary(s)]) for s in ids]
     centers = [h3.cell_to_latlng(s) for s in ids]
@@ -76,6 +99,13 @@ def cells_geodataframe(cells: pd.Series | np.ndarray) -> gpd.GeoDataFrame:
 
 
 def load_taxi_zones(path: Path) -> gpd.GeoDataFrame | None:
+    """!
+    @brief Load the official TLC taxi-zone shapefile if it is available.
+    @param path Path to the taxi-zone file.
+    @return GeoDataFrame with `LocationID`, `zone`, `borough` and `geometry` (in the file's CRS),
+            or `None` (with a warning) if the file does not exist.
+    @throws KeyError If the file lacks one of the expected columns; read errors from geopandas propagate.
+    """
     if not path.exists():
         logger.warning("TLC taxi zones not found at %s; borough enrichment skipped", path)
         return None
@@ -84,10 +114,18 @@ def load_taxi_zones(path: Path) -> gpd.GeoDataFrame | None:
 
 
 def enrich_with_taxi_zones(cells: gpd.GeoDataFrame, taxi_zones: gpd.GeoDataFrame | None) -> gpd.GeoDataFrame:
-    """Spatial join of H3 cell centroids to official TLC taxi zones (borough + zone name).
+    """!
+    @brief Spatial join of H3 cell centroids to official TLC taxi zones (borough + zone name).
 
     Centroids falling in water (e.g. cells straddling the shoreline) are matched to the
-    nearest zone in the projected State Plane CRS so distances are in real units.
+    nearest zone in the projected State Plane CRS so distances are in real units. Also adds
+    `area_km2` of each hexagon. Without taxi zones, `borough` and `taxi_zone` are "Unknown" and
+    no area is computed.
+
+    @param cells Output of `cells_geodataframe`.
+    @param taxi_zones Output of `load_taxi_zones`, or `None`.
+    @return Copy of `cells` with `borough`, `taxi_zone` and (when zones are available) `area_km2`.
+    @throws None.
     """
     out = cells.copy()
     if taxi_zones is None:
@@ -110,6 +148,15 @@ def enrich_with_taxi_zones(cells: gpd.GeoDataFrame, taxi_zones: gpd.GeoDataFrame
 
 
 def borough_summary(zones: gpd.GeoDataFrame) -> pd.DataFrame:
+    """!
+    @brief Aggregate zone statistics per borough, weighting zone medians by trip count.
+    @param zones Enriched zone frame with `borough`, `trips`, `median_duration_s`,
+                 `median_speed_kmh` and `speed_variability`.
+    @return One row per borough (sorted by trips, descending) with `zones`, `trips`,
+            `trip_weighted_median_duration_s`, `trip_weighted_speed_kmh`,
+            `trip_weighted_speed_variability` and `trip_share`.
+    @throws KeyError If a required column is missing.
+    """
     w = zones["trips"]
     g = zones.assign(
         w_dur=zones["median_duration_s"] * w,
@@ -132,7 +179,16 @@ def borough_summary(zones: gpd.GeoDataFrame) -> pd.DataFrame:
 def to_geojson(
     gdf: gpd.GeoDataFrame, id_col: str = "h3", properties: list[str] | None = None, precision: int = 5
 ) -> dict:
-    """Compact GeoJSON (rounded coordinates) for the web map."""
+    """!
+    @brief Compact GeoJSON (rounded coordinates) for the web map.
+    @param gdf GeoDataFrame of polygons (only the exterior ring is exported).
+    @param id_col Column used as each feature's `id`.
+    @param properties Columns copied into each feature's `properties` (none if `None`).
+    @param precision Decimal places kept for coordinates.
+    @return GeoJSON `FeatureCollection` dict.
+    @throws KeyError If `id_col` or a property column is missing.
+    @throws AttributeError If a geometry is not a `Polygon` (no `exterior`).
+    """
     features = []
     for _, row in gdf.iterrows():
         coords = [[round(x, precision), round(y, precision)] for x, y in row.geometry.exterior.coords]

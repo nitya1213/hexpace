@@ -7,6 +7,10 @@
 #   --with-data  also unpack nyc-taxi-trip-duration.zip (Kaggle) into data/raw and download the
 #                TLC taxi-zone shapefile; only needed to retrain with `python run.py pipeline`
 set -euo pipefail
+#
+# @file setup.sh
+# @brief One-command environment setup for macOS and Linux.
+# @author nitya
 cd "$(dirname "$0")"
 
 recreate=0

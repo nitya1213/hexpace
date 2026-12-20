@@ -1,4 +1,11 @@
-"""Human-readable names and groups for model features (used in reports and the app)."""
+"""!
+@file src/features/catalog.py
+@brief Human-readable names and groups for model features (used in reports and the app).
+
+`FEATURE_LABELS` maps each feature column to a `(label, group)` pair.
+
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -49,8 +56,20 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
 
 
 def label(feature: str) -> str:
+    """!
+    @brief Human-readable label of a feature.
+    @param feature Feature column name.
+    @return The registered label, or `feature` itself if it is not in `FEATURE_LABELS`.
+    @throws None.
+    """
     return FEATURE_LABELS.get(feature, (feature, "Other"))[0]
 
 
 def group(feature: str) -> str:
+    """!
+    @brief Display group of a feature (e.g. `Geometry`, `Time`, `History`).
+    @param feature Feature column name.
+    @return The registered group, or `"Other"` if the feature is not in `FEATURE_LABELS`.
+    @throws None.
+    """
     return FEATURE_LABELS.get(feature, (feature, "Other"))[1]

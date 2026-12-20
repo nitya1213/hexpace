@@ -8,6 +8,10 @@
 #   --no-browser    do not open the browser (for CI and remote shells)
 #   --timeout S     seconds to wait for the health check (default: 120)
 set -euo pipefail
+#
+# @file run.sh
+# @brief Launcher for macOS and Linux: start, health-check, open browser, stop on Ctrl+C.
+# @author nitya
 cd "$(dirname "$0")"
 
 port=""
