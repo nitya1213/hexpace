@@ -1,4 +1,5 @@
 """Point-in-time correctness of historical features (synthetic, labelled test data only)."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -16,8 +17,14 @@ def _events(seed=0, days=40):
     for d in pd.date_range("2016-01-01", periods=days):
         for zone, base in (("A", 6.0), ("B", 7.0)):
             for _ in range(5):
-                rows.append({"zone": zone, "available_date": d, "log_duration": base + rng.normal(0, 0.2),
-                             "log_speed": 2.5 + rng.normal(0, 0.1)})
+                rows.append(
+                    {
+                        "zone": zone,
+                        "available_date": d,
+                        "log_duration": base + rng.normal(0, 0.2),
+                        "log_speed": 2.5 + rng.normal(0, 0.1),
+                    }
+                )
     return pd.DataFrame(rows)
 
 

@@ -1,4 +1,5 @@
 """Strict validation of trip requests. Invalid input never reaches the model."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -97,8 +98,15 @@ def validate_trip(payload: dict[str, Any], config: dict) -> TripRequest:
         errors["vendor_id"] = "Vendor must be 1 or 2."
 
     if not errors:
-        req = TripRequest(coords["pickup_lat"], coords["pickup_lon"], coords["dropoff_lat"], coords["dropoff_lon"],
-                          pickup_dt, passengers, vendor)
+        req = TripRequest(
+            coords["pickup_lat"],
+            coords["pickup_lon"],
+            coords["dropoff_lat"],
+            coords["dropoff_lon"],
+            pickup_dt,
+            passengers,
+            vendor,
+        )
         if req.distance_km < q["min_distance_km"]:
             errors["dropoff_lat"] = f"Pickup and drop-off must be at least {q['min_distance_km'] * 1000:.0f} m apart."
         else:

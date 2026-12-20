@@ -1,4 +1,5 @@
 """Regression and interval metrics. All inputs are in seconds unless stated."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -14,9 +15,9 @@ def regression_metrics(y_true, y_pred) -> dict:
     return {
         "n": int(len(y_true)),
         "mae_s": float(np.mean(np.abs(err))),
-        "rmse_s": float(np.sqrt(np.mean(err ** 2))),
+        "rmse_s": float(np.sqrt(np.mean(err**2))),
         "medae_s": float(np.median(np.abs(err))),
-        "rmsle": float(np.sqrt(np.mean(log_err ** 2))),
+        "rmsle": float(np.sqrt(np.mean(log_err**2))),
         "mape_pct": float(np.mean(ape) * 100),
         "median_ape_pct": float(np.median(ape) * 100),
         "bias_s": float(np.mean(err)),
@@ -56,9 +57,12 @@ def error_distribution(y_true, y_pred, bins: int = 60) -> dict:
     clipped = np.clip(log_ratio, -2, 2)
     counts, edges = np.histogram(clipped, bins=bins, range=(-2, 2))
     return {
-        "edges": edges.tolist(), "counts": counts.tolist(),
-        "share_over": float(np.mean(log_ratio > 0)), "share_under": float(np.mean(log_ratio < 0)),
-        "p05": float(np.quantile(log_ratio, 0.05)), "p95": float(np.quantile(log_ratio, 0.95)),
+        "edges": edges.tolist(),
+        "counts": counts.tolist(),
+        "share_over": float(np.mean(log_ratio > 0)),
+        "share_under": float(np.mean(log_ratio < 0)),
+        "p05": float(np.quantile(log_ratio, 0.05)),
+        "p95": float(np.quantile(log_ratio, 0.95)),
     }
 
 
@@ -81,7 +85,7 @@ def segment_table(df: pd.DataFrame, by: str | list[str], min_n: int = 1) -> pd.D
         mae_s=("abs_err", "mean"),
         median_ape_pct=("ape", lambda s: s.median() * 100),
         bias_log=("log_err", "mean"),
-        rmsle=("log_err", lambda s: float(np.sqrt(np.mean(s ** 2)))),
+        rmsle=("log_err", lambda s: float(np.sqrt(np.mean(s**2)))),
     )
     if {"q10", "q50", "q90"} <= set(df.columns):
         d["width"] = d["q90"] - d["q10"]

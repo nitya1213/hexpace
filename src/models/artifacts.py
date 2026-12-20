@@ -10,6 +10,7 @@
 A run only updates ``LATEST`` after every stage succeeds, so the app never serves a
 half-written version.
 """
+
 from __future__ import annotations
 
 import platform
@@ -81,11 +82,17 @@ def environment_info() -> dict:
     import xgboost
 
     try:
-        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT,
-                             capture_output=True, text=True, timeout=5).stdout.strip() or None
+        sha = (
+            subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=5
+            ).stdout.strip()
+            or None
+        )
     except (OSError, subprocess.SubprocessError):
         sha = None
     return {
-        "python": platform.python_version(), "platform": platform.platform(), "git_commit": sha,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "git_commit": sha,
         "libraries": {m.__name__: m.__version__ for m in (numpy, pandas, sklearn, xgboost, lightgbm, shap)},
     }

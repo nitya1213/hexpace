@@ -1,4 +1,5 @@
 """Config and JSON files are UTF-8 on every OS (Windows defaults to cp1252 otherwise)."""
+
 from src.utils.config import load_config
 from src.utils.io import read_json
 

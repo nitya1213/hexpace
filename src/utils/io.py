@@ -1,4 +1,5 @@
 """Small, dependency-free helpers for reading and writing JSON artifacts."""
+
 from __future__ import annotations
 
 import json

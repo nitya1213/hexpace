@@ -1,4 +1,5 @@
 """Loads the published artifact version; exposes a clear 'not ready' state instead of fake data."""
+
 from __future__ import annotations
 
 import threading

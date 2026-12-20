@@ -1,4 +1,5 @@
 """Raw data loading for the Kaggle NYC Taxi Trip Duration dataset."""
+
 from __future__ import annotations
 
 import hashlib
@@ -24,9 +25,17 @@ RAW_DTYPES = {
 }
 
 EXPECTED_TRAIN_COLUMNS = [
-    "id", "vendor_id", "pickup_datetime", "dropoff_datetime", "passenger_count",
-    "pickup_longitude", "pickup_latitude", "dropoff_longitude", "dropoff_latitude",
-    "store_and_fwd_flag", "trip_duration",
+    "id",
+    "vendor_id",
+    "pickup_datetime",
+    "dropoff_datetime",
+    "passenger_count",
+    "pickup_longitude",
+    "pickup_latitude",
+    "dropoff_longitude",
+    "dropoff_latitude",
+    "store_and_fwd_flag",
+    "trip_duration",
 ]
 
 KAGGLE_INSTRUCTIONS = (

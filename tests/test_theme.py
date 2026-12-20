@@ -1,4 +1,5 @@
 """Light/dark theming: the toggle is wired into every page and the light theme covers every colour token."""
+
 import re
 from pathlib import Path
 
@@ -9,14 +10,16 @@ from app.services.artifacts import ArtifactService
 from src.utils.config import load_config
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
-CSS = re.sub(r"/\*.*?\*/", "", (STATIC / "css" / "app.css").read_text(encoding="utf-8"), flags=re.S)  # comments stripped
+CSS = re.sub(
+    r"/\*.*?\*/", "", (STATIC / "css" / "app.css").read_text(encoding="utf-8"), flags=re.S
+)  # comments stripped
 # Variables that describe layout/typography rather than colour, so the light theme need not redefine them.
 NON_COLOUR = re.compile(r"^--(font-|s\d+$|radius|sidebar$|ease$)")
 
 
 def _block(selector: str) -> str:
     start = CSS.index(selector + " {") + len(selector) + 2
-    return CSS[start:CSS.index("\n}", start)]
+    return CSS[start : CSS.index("\n}", start)]
 
 
 def _vars(block: str) -> set[str]:
@@ -40,8 +43,8 @@ def test_every_variable_used_is_defined():
 
 def test_stylesheet_has_no_stray_dark_only_surfaces():
     """Dark hex literals outside the token blocks would be unreadable in light mode."""
-    body = CSS[CSS.index(":root[data-theme=\"light\"]"):]
-    body = body[body.index("\n}") + 2:]          # everything after the token blocks
+    body = CSS[CSS.index(':root[data-theme="light"]') :]
+    body = body[body.index("\n}") + 2 :]  # everything after the token blocks
     stray = re.findall(r"#(?:0[0-9a-f]{5}|1[0-9a-f]{5})\b", body)
     assert not stray, f"dark-only colours outside tokens: {stray}"
 

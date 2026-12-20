@@ -1,4 +1,5 @@
 """Analytical stages that sit between modelling and the app payloads."""
+
 from __future__ import annotations
 
 import geopandas as gpd
@@ -59,8 +60,13 @@ def zone_analysis(clean_frame: pd.DataFrame, cell_res: int, taxi_zones, config: 
 
     logger.info("Clusters (k=%d): %s", choice["k"], names)
     return {
-        "zones": gdf, "profiles": profiles, "sweep": sweep, "choice": choice,
-        "names": names, "centroid_z": centroid_z, "coherence": coherence,
+        "zones": gdf,
+        "profiles": profiles,
+        "sweep": sweep,
+        "choice": choice,
+        "names": names,
+        "centroid_z": centroid_z,
+        "coherence": coherence,
         "dbscan_table": db_table,
         "dbscan_best": {k: v for k, v in db_best.items() if k != "labels"},
         "boroughs": borough_summary(gdf),
@@ -68,7 +74,9 @@ def zone_analysis(clean_frame: pd.DataFrame, cell_res: int, taxi_zones, config: 
     }
 
 
-def cluster_profiles(zone_result: dict, clean_frame: pd.DataFrame, test_pred: pd.DataFrame, cell_res: int) -> list[dict]:
+def cluster_profiles(
+    zone_result: dict, clean_frame: pd.DataFrame, test_pred: pd.DataFrame, cell_res: int
+) -> list[dict]:
     """Per-cluster characteristics, hourly behaviour and model-error overlay."""
     gdf = zone_result["zones"]
     clustered = gdf[gdf["cluster"] >= 0]
@@ -87,7 +95,7 @@ def cluster_profiles(zone_result: dict, clean_frame: pd.DataFrame, test_pred: pd
     tp["log_err"] = np.log1p(tp["pred"]) - np.log1p(tp["y"])
     err = tp.groupby("cluster").agg(
         test_trips=("y", "size"),
-        rmsle=("log_err", lambda s: float(np.sqrt(np.mean(s ** 2)))),
+        rmsle=("log_err", lambda s: float(np.sqrt(np.mean(s**2)))),
         bias_log=("log_err", "mean"),
         mae_s=("y", lambda s: float(np.mean(np.abs(tp.loc[s.index, "pred"] - s)))),
         uncertainty_ratio=("q90", lambda s: float(np.mean(s / tp.loc[s.index, "q50"]))),
@@ -102,28 +110,35 @@ def cluster_profiles(zone_result: dict, clean_frame: pd.DataFrame, test_pred: pd
         h = hourly.loc[c].reindex(range(24)).fillna(0) if c in hourly.index.get_level_values(0) else None
         boroughs = (members.groupby("borough")["trips"].sum() / members["trips"].sum()).sort_values(ascending=False)
         raw_means = feats[feats["cluster"] == c].drop(columns="cluster").mean()
-        out.append({
-            "cluster": int(c), "name": name, "zones": int(len(members)),
-            "trips": int(members["trips"].sum()),
-            "trip_share": float(members["trips"].sum() / clustered["trips"].sum()),
-            "median_duration_s": float(np.average(members["median_duration_s"], weights=members["trips"])),
-            "median_distance_km": float(np.average(members["median_distance_km"], weights=members["trips"])),
-            "median_speed_kmh": float(np.average(members["median_speed_kmh"], weights=members["trips"])),
-            "speed_variability": float(np.average(members["speed_variability"], weights=members["trips"])),
-            "peak_share": float(np.average(members["peak_share"], weights=members["trips"])),
-            "night_share": float(np.average(members["night_share"], weights=members["trips"])),
-            "weekend_share": float(np.average(members["weekend_share"], weights=members["trips"])),
-            "peak_slowdown": float(np.average(members["peak_slowdown"].fillna(1.0), weights=members["trips"])),
-            "borough_mix": {k: float(v) for k, v in boroughs.head(4).items()},
-            "centroid_z": {k: float(v) for k, v in cz.loc[c].items()},
-            "centroid_raw": {k: float(v) for k, v in raw_means.items()},
-            "hourly_trip_share": (h["trips"] / h["trips"].sum()).round(4).tolist() if h is not None else [],
-            "hourly_median_speed_kmh": h["speed"].round(2).tolist() if h is not None else [],
-            "model_error": {k: float(v) for k, v in err.loc[c].items()} if c in err.index else {},
-            "top_zones": (members.groupby(["taxi_zone", "borough"], as_index=False)
-                          .agg(trips=("trips", "sum"), cells=("trips", "size"))
-                          .nlargest(5, "trips").to_dict("records")),
-        })
+        out.append(
+            {
+                "cluster": int(c),
+                "name": name,
+                "zones": int(len(members)),
+                "trips": int(members["trips"].sum()),
+                "trip_share": float(members["trips"].sum() / clustered["trips"].sum()),
+                "median_duration_s": float(np.average(members["median_duration_s"], weights=members["trips"])),
+                "median_distance_km": float(np.average(members["median_distance_km"], weights=members["trips"])),
+                "median_speed_kmh": float(np.average(members["median_speed_kmh"], weights=members["trips"])),
+                "speed_variability": float(np.average(members["speed_variability"], weights=members["trips"])),
+                "peak_share": float(np.average(members["peak_share"], weights=members["trips"])),
+                "night_share": float(np.average(members["night_share"], weights=members["trips"])),
+                "weekend_share": float(np.average(members["weekend_share"], weights=members["trips"])),
+                "peak_slowdown": float(np.average(members["peak_slowdown"].fillna(1.0), weights=members["trips"])),
+                "borough_mix": {k: float(v) for k, v in boroughs.head(4).items()},
+                "centroid_z": {k: float(v) for k, v in cz.loc[c].items()},
+                "centroid_raw": {k: float(v) for k, v in raw_means.items()},
+                "hourly_trip_share": (h["trips"] / h["trips"].sum()).round(4).tolist() if h is not None else [],
+                "hourly_median_speed_kmh": h["speed"].round(2).tolist() if h is not None else [],
+                "model_error": {k: float(v) for k, v in err.loc[c].items()} if c in err.index else {},
+                "top_zones": (
+                    members.groupby(["taxi_zone", "borough"], as_index=False)
+                    .agg(trips=("trips", "sum"), cells=("trips", "size"))
+                    .nlargest(5, "trips")
+                    .to_dict("records")
+                ),
+            }
+        )
     return out
 
 

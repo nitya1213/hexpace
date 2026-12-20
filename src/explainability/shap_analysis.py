@@ -6,6 +6,7 @@ A contribution of +0.10 therefore means "multiplies the predicted duration by ~e
 relative to the reference". Contributions describe the *model's* behaviour, not causal effects
 of the real world: correlated features share credit, and the model never observed interventions.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,35 +41,55 @@ class ShapExplainer:
         feats = self.model.feature_cols
         pred_log = self.base_value + float(sv.sum())
         contributions = sorted(
-            ({"feature": f, "label": label(f), "group": group(f),
-              "value": float(X_row.iloc[0][f]), "shap": float(v),
-              "multiplier": float(np.exp(v))} for f, v in zip(feats, sv)),
+            (
+                {
+                    "feature": f,
+                    "label": label(f),
+                    "group": group(f),
+                    "value": float(X_row.iloc[0][f]),
+                    "shap": float(v),
+                    "multiplier": float(np.exp(v)),
+                }
+                for f, v in zip(feats, sv)
+            ),
             key=lambda r: -abs(r["shap"]),
         )
-        return {"base_value_log": self.base_value, "base_seconds": float(np.expm1(self.base_value)),
-                "prediction_log": pred_log, "prediction_seconds": float(np.expm1(pred_log)),
-                "contributions": contributions}
+        return {
+            "base_value_log": self.base_value,
+            "base_seconds": float(np.expm1(self.base_value)),
+            "prediction_log": pred_log,
+            "prediction_seconds": float(np.expm1(pred_log)),
+            "contributions": contributions,
+        }
 
 
-def global_importance(sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], gain: np.ndarray | None) -> pd.DataFrame:
+def global_importance(
+    sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], gain: np.ndarray | None
+) -> pd.DataFrame:
     mean_abs = np.abs(sv).mean(axis=0)
     # Direction: correlation between a feature's value and its SHAP contribution.
     direction = []
     for j, f in enumerate(feature_cols):
         x = X[f].to_numpy(float)
         direction.append(float(np.corrcoef(x, sv[:, j])[0, 1]) if np.std(x) > 0 and np.std(sv[:, j]) > 0 else 0.0)
-    df = pd.DataFrame({
-        "feature": feature_cols, "label": [label(f) for f in feature_cols], "group": [group(f) for f in feature_cols],
-        "mean_abs_shap": mean_abs, "value_shap_correlation": direction,
-    })
+    df = pd.DataFrame(
+        {
+            "feature": feature_cols,
+            "label": [label(f) for f in feature_cols],
+            "group": [group(f) for f in feature_cols],
+            "mean_abs_shap": mean_abs,
+            "value_shap_correlation": direction,
+        }
+    )
     if gain is not None:
         df["gain_importance_share"] = gain / gain.sum()
     df["shap_share"] = df["mean_abs_shap"] / df["mean_abs_shap"].sum()
     return df.sort_values("mean_abs_shap", ascending=False).reset_index(drop=True)
 
 
-def beeswarm_payload(sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], top: list[str],
-                     n_points: int, seed: int) -> list[dict]:
+def beeswarm_payload(
+    sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], top: list[str], n_points: int, seed: int
+) -> list[dict]:
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(X), size=min(n_points, len(X)), replace=False)
     out = []
@@ -77,8 +98,14 @@ def beeswarm_payload(sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], t
         x = X[f].to_numpy(float)[idx]
         lo, hi = np.nanpercentile(x, [2, 98])
         norm = np.clip((x - lo) / (hi - lo), 0, 1) if hi > lo else np.full_like(x, 0.5)
-        out.append({"feature": f, "label": label(f), "shap": np.round(sv[idx, j], 4).tolist(),
-                    "value_norm": np.round(norm, 3).tolist()})
+        out.append(
+            {
+                "feature": f,
+                "label": label(f),
+                "shap": np.round(sv[idx, j], 4).tolist(),
+                "value_norm": np.round(norm, 3).tolist(),
+            }
+        )
     return out
 
 
@@ -94,8 +121,9 @@ def _style_dark(fig):
             spine.set_color("#24324d")
 
 
-def save_static_plots(sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], base_value: float,
-                      example_idx: int, out_dir: Path) -> dict[str, str]:
+def save_static_plots(
+    sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], base_value: float, example_idx: int, out_dir: Path
+) -> dict[str, str]:
     out_dir.mkdir(parents=True, exist_ok=True)
     names = [label(f) for f in feature_cols]
     Xd = X[feature_cols].copy()
@@ -110,8 +138,9 @@ def save_static_plots(sv: np.ndarray, X: pd.DataFrame, feature_cols: list[str], 
     fig.savefig(paths["summary"], dpi=160, bbox_inches="tight", facecolor=DARK_BG)
     plt.close(fig)
 
-    explanation = shap.Explanation(values=sv[example_idx], base_values=base_value,
-                                   data=Xd.iloc[example_idx].to_numpy(), feature_names=names)
+    explanation = shap.Explanation(
+        values=sv[example_idx], base_values=base_value, data=Xd.iloc[example_idx].to_numpy(), feature_names=names
+    )
     plt.figure()
     shap.plots.waterfall(explanation, max_display=12, show=False)
     fig = plt.gcf()

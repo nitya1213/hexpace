@@ -6,3 +6,5 @@ extend-exclude = ["notebooks"]
 [lint]
 # pyflakes (real errors), pycodestyle and import sorting. Kept narrow on purpose.
 select = ["E", "F", "I"]
+# The formatter keeps lines at 120; the remaining long lines are string literals it will not split.
+ignore = ["E501"]

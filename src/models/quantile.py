@@ -9,6 +9,7 @@ on the validation month the residuals ``r = log1p(y) - q_alpha`` and shift the m
 finite-sample ``alpha`` quantile of ``r``. Under exchangeability between May and June this
 gives marginal coverage close to ``alpha``; we verify it empirically on the June holdout.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -29,10 +30,9 @@ class QuantileEnsemble:
         return sorted(self.models)
 
     def predict_log(self, X: pd.DataFrame, calibrated: bool = True) -> np.ndarray:
-        preds = np.column_stack([
-            self.models[a].predict_raw(X) + (self.offsets.get(a, 0.0) if calibrated else 0.0)
-            for a in self.alphas
-        ])
+        preds = np.column_stack(
+            [self.models[a].predict_raw(X) + (self.offsets.get(a, 0.0) if calibrated else 0.0) for a in self.alphas]
+        )
         # Rearrangement: enforce non-crossing quantiles row by row.
         return np.sort(preds, axis=1)
 

@@ -9,6 +9,7 @@ Three quantities are kept deliberately separate:
   congestion but uncertainty also reflects sparse data, mixed trip types, and unmodelled
   factors such as weather or incidents.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -21,21 +22,29 @@ DISTANCE_LABELS = ["0-1 km", "1-2 km", "2-3 km", "3-5 km", "5-8 km", "8-12 km", 
 DOW_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-def prediction_frame(frame: pd.DataFrame, idx: np.ndarray, point_pred: np.ndarray,
-                     quantiles: dict[float, np.ndarray], zone_res: int, route_res: int) -> pd.DataFrame:
+def prediction_frame(
+    frame: pd.DataFrame,
+    idx: np.ndarray,
+    point_pred: np.ndarray,
+    quantiles: dict[float, np.ndarray],
+    zone_res: int,
+    route_res: int,
+) -> pd.DataFrame:
     rows = frame.iloc[idx]
-    df = pd.DataFrame({
-        "y": rows["trip_duration"].to_numpy(float),
-        "pred": point_pred,
-        "pickup_datetime": rows["pickup_datetime"].to_numpy(),
-        "pickup_hour": rows["pickup_hour"].to_numpy(),
-        "pickup_dow": rows["pickup_dow"].to_numpy(),
-        "haversine_km": rows["haversine_km"].to_numpy(),
-        "pickup_zone": rows[f"pickup_h3_r{zone_res}"].to_numpy(),
-        "dropoff_zone": rows[f"dropoff_h3_r{zone_res}"].to_numpy(),
-        "route_from": rows[f"pickup_h3_r{route_res}"].to_numpy(),
-        "route_to": rows[f"dropoff_h3_r{route_res}"].to_numpy(),
-    })
+    df = pd.DataFrame(
+        {
+            "y": rows["trip_duration"].to_numpy(float),
+            "pred": point_pred,
+            "pickup_datetime": rows["pickup_datetime"].to_numpy(),
+            "pickup_hour": rows["pickup_hour"].to_numpy(),
+            "pickup_dow": rows["pickup_dow"].to_numpy(),
+            "haversine_km": rows["haversine_km"].to_numpy(),
+            "pickup_zone": rows[f"pickup_h3_r{zone_res}"].to_numpy(),
+            "dropoff_zone": rows[f"dropoff_h3_r{zone_res}"].to_numpy(),
+            "route_from": rows[f"pickup_h3_r{route_res}"].to_numpy(),
+            "route_to": rows[f"dropoff_h3_r{route_res}"].to_numpy(),
+        }
+    )
     for a, q in quantiles.items():
         df[f"q{int(round(a * 100))}"] = q
     df["distance_band"] = pd.cut(df["haversine_km"], DISTANCE_BINS, labels=DISTANCE_LABELS, right=False)
@@ -94,13 +103,16 @@ def eta_buffer_simulation(val_df: pd.DataFrame, test_df: pd.DataFrame) -> dict:
     by_distance = []
     for band, g in test_df.groupby("distance_band", observed=True):
         gy, gb = g["y"].to_numpy(), g["pred"].to_numpy()
-        by_distance.append({
-            "distance_band": str(band), "n": int(len(g)),
-            "on_time_uniform_90": float(np.mean(gy <= gb * buffers[0.9])),
-            "on_time_p90": float(np.mean(gy <= g["q90"].to_numpy())),
-            "buffer_uniform_90_min": float(np.mean(gb * (buffers[0.9] - 1)) / 60),
-            "buffer_p90_min": float(np.mean(g["q90"].to_numpy() - gb) / 60),
-        })
+        by_distance.append(
+            {
+                "distance_band": str(band),
+                "n": int(len(g)),
+                "on_time_uniform_90": float(np.mean(gy <= gb * buffers[0.9])),
+                "on_time_p90": float(np.mean(gy <= g["q90"].to_numpy())),
+                "buffer_uniform_90_min": float(np.mean(gb * (buffers[0.9] - 1)) / 60),
+                "buffer_p90_min": float(np.mean(g["q90"].to_numpy() - gb) / 60),
+            }
+        )
     return {
         "label": "SIMULATION — historical replay on the June holdout; not an operational result.",
         "assumptions": [

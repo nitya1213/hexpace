@@ -8,6 +8,7 @@ The audit answers three questions:
 3. **Point-in-time correctness** — if every label on or after day ``d`` is scrambled, do
    the history features for trips picked up on day ``d`` stay exactly the same?
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -16,15 +17,20 @@ import pandas as pd
 from src.features.history import PointInTimeHistory
 
 PICKUP_TIME_COLUMNS = {
-    "vendor_id", "passenger_count", "pickup_datetime",
-    "pickup_latitude", "pickup_longitude", "dropoff_latitude", "dropoff_longitude",
+    "vendor_id",
+    "passenger_count",
+    "pickup_datetime",
+    "pickup_latitude",
+    "pickup_longitude",
+    "dropoff_latitude",
+    "dropoff_longitude",
 }
 
 FORBIDDEN_COLUMNS = {
     "dropoff_datetime": "Known only when the trip ends; trip_duration = dropoff - pickup.",
     "trip_duration": "The target itself.",
     "store_and_fwd_flag": "Set when the trip record is transmitted after the trip; "
-                          "not reliably known at pickup, so excluded conservatively.",
+    "not reliably known at pickup, so excluded conservatively.",
     "id": "Arbitrary identifier; may encode ingestion order.",
 }
 
@@ -34,14 +40,40 @@ LINEAGE: dict[str, set[str]] = {
     "vendor_id": {"vendor_id"},
     "passenger_count": {"passenger_count"},
     **{c: {c} for c in _GEOMETRY},
-    **{c: _GEOMETRY for c in [
-        "haversine_km", "log_haversine_km", "grid_distance_km", "bearing_sin", "bearing_cos",
-        "delta_lat", "delta_lon", "center_lat", "center_lon", "pickup_airport", "dropoff_airport",
-    ]},
-    **{c: {"pickup_datetime"} for c in [
-        "pickup_hour", "pickup_dow", "minute_of_day", "hour_of_week", "is_weekend", "is_holiday",
-        "is_peak_morning", "is_peak_evening", "is_night", "time_sin", "time_cos", "dow_sin", "dow_cos",
-    ]},
+    **{
+        c: _GEOMETRY
+        for c in [
+            "haversine_km",
+            "log_haversine_km",
+            "grid_distance_km",
+            "bearing_sin",
+            "bearing_cos",
+            "delta_lat",
+            "delta_lon",
+            "center_lat",
+            "center_lon",
+            "pickup_airport",
+            "dropoff_airport",
+        ]
+    },
+    **{
+        c: {"pickup_datetime"}
+        for c in [
+            "pickup_hour",
+            "pickup_dow",
+            "minute_of_day",
+            "hour_of_week",
+            "is_weekend",
+            "is_holiday",
+            "is_peak_morning",
+            "is_peak_evening",
+            "is_night",
+            "time_sin",
+            "time_cos",
+            "dow_sin",
+            "dow_cos",
+        ]
+    },
 }
 
 
@@ -49,10 +81,14 @@ def static_audit(feature_cols: list[str]) -> dict:
     rows, violations = [], []
     for col in feature_cols:
         if col.startswith("hist_"):
-            rows.append({
-                "feature": col, "sources": "past completed trips (drop-off before pickup day)",
-                "available_at_pickup": True, "type": "point-in-time historical aggregate",
-            })
+            rows.append(
+                {
+                    "feature": col,
+                    "sources": "past completed trips (drop-off before pickup day)",
+                    "available_at_pickup": True,
+                    "type": "point-in-time historical aggregate",
+                }
+            )
             continue
         sources = LINEAGE.get(col)
         if sources is None:
@@ -62,8 +98,9 @@ def static_audit(feature_cols: list[str]) -> dict:
         ok = sources <= PICKUP_TIME_COLUMNS
         if not ok:
             violations.append(f"{col}: depends on {sorted(sources - PICKUP_TIME_COLUMNS)}")
-        rows.append({"feature": col, "sources": ", ".join(sorted(sources)),
-                     "available_at_pickup": ok, "type": "request-time"})
+        rows.append(
+            {"feature": col, "sources": ", ".join(sorted(sources)), "available_at_pickup": ok, "type": "request-time"}
+        )
     forbidden_used = [c for c in feature_cols if c in FORBIDDEN_COLUMNS]
     violations += [f"{c}: forbidden column used directly" for c in forbidden_used]
     return {
@@ -75,8 +112,11 @@ def static_audit(feature_cols: list[str]) -> dict:
 
 
 def point_in_time_test(
-    history: PointInTimeHistory, events: pd.DataFrame, queries: pd.DataFrame,
-    cutoff: pd.Timestamp, seed: int = 0,
+    history: PointInTimeHistory,
+    events: pd.DataFrame,
+    queries: pd.DataFrame,
+    cutoff: pd.Timestamp,
+    seed: int = 0,
 ) -> dict:
     """Scramble labels available on/after ``cutoff`` and verify features before it are unchanged.
 
@@ -111,8 +151,9 @@ def point_in_time_test(
     }
 
 
-def target_proxy_check(frame: pd.DataFrame, feature_cols: list[str], target: pd.Series,
-                       threshold: float = 0.98) -> dict:
+def target_proxy_check(
+    frame: pd.DataFrame, feature_cols: list[str], target: pd.Series, threshold: float = 0.98
+) -> dict:
     """Flag any single feature that is an implausibly perfect proxy for the target."""
     y = np.log1p(target.to_numpy())
     corr = {}
@@ -123,5 +164,4 @@ def target_proxy_check(frame: pd.DataFrame, feature_cols: list[str], target: pd.
         corr[col] = float(np.corrcoef(np.nan_to_num(x), y)[0, 1])
     suspicious = {k: v for k, v in corr.items() if abs(v) > threshold}
     top = dict(sorted(corr.items(), key=lambda kv: -abs(kv[1]))[:10])
-    return {"threshold": threshold, "top_abs_correlations": top, "suspicious": suspicious,
-            "passed": not suspicious}
+    return {"threshold": threshold, "top_abs_correlations": top, "suspicious": suspicious, "passed": not suspicious}

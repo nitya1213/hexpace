@@ -3,6 +3,7 @@
 Everything the app displays is derived here from the real dataset and trained models; the
 app itself never invents numbers. Payloads are small (aggregates, not raw trips).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -76,11 +77,14 @@ def _overview(ctx: PayloadContext) -> dict:
     daily = cf.groupby(cf["pickup_datetime"].dt.normalize()).size()
     low_day = daily.idxmin()
 
-    hw = cf.groupby(["pickup_dow", "pickup_hour"]).agg(trips=("trip_duration", "size"),
-                                                       median_duration_s=("trip_duration", "median"))
+    hw = cf.groupby(["pickup_dow", "pickup_hour"]).agg(
+        trips=("trip_duration", "size"), median_duration_s=("trip_duration", "median")
+    )
     hw["median_speed_kmh"] = speed.groupby([cf["pickup_dow"], cf["pickup_hour"]]).median()
-    heat = {m: [[float(hw.loc[(d, h), m]) if (d, h) in hw.index else None for h in range(24)] for d in range(7)]
-            for m in ("trips", "median_duration_s", "median_speed_kmh")}
+    heat = {
+        m: [[float(hw.loc[(d, h), m]) if (d, h) in hw.index else None for h in range(24)] for d in range(7)]
+        for m in ("trips", "median_duration_s", "median_speed_kmh")
+    }
 
     hist_counts, hist_edges = np.histogram(dur / 60, bins=45, range=(0, 90))
     t = ctx.model_card["metrics"]["test"]
@@ -90,8 +94,9 @@ def _overview(ctx: PayloadContext) -> dict:
     worst_hour = by_hour.loc[by_hour["uncertainty_ratio"].idxmax()]
     best_hour = by_hour.loc[by_hour["uncertainty_ratio"].idxmin()]
     zones = ctx.zone_result["zones"]
-    pz = ctx.segments["by_pickup_zone"].merge(zones[["cell", "taxi_zone", "borough"]],
-                                              left_on="pickup_zone", right_on="cell", how="left")
+    pz = ctx.segments["by_pickup_zone"].merge(
+        zones[["cell", "taxi_zone", "borough"]], left_on="pickup_zone", right_on="cell", how="left"
+    )
     hotspot = pz.loc[pz["rmsle"].idxmax()]
     pol = {p["policy"]: p for p in ctx.simulation["policies"]}
     p90 = pol["Quantile P90 (calibrated)"]
@@ -99,49 +104,73 @@ def _overview(ctx: PayloadContext) -> dict:
 
     pace_change = peak_speed / midday_speed - 1
     insights = [
-        {"kicker": "Peak-hour pace",
-         "headline": f"Weekday evening trips move {abs(100 * pace_change):.0f}% "
-                     f"{'faster' if pace_change > 0 else 'slower'} than weekday midday",
-         "detail": f"Median straight-line pace {peak_speed:.1f} km/h (17-19h) vs {midday_speed:.1f} km/h "
-                   f"(10-15h) and {night_speed:.1f} km/h overnight (2-5h)."},
-        {"kicker": "Airport demand",
-         "headline": f"{100 * airport.mean():.1f}% of trips touch an airport, but {100 * dur[airport].sum() / dur.sum():.1f}% of all taxi-time",
-         "detail": "JFK, LGA and EWR trips are long and high-variance, so they dominate absolute error."},
-        {"kicker": "Disruption",
-         "headline": f"{low_day:%b %d, %Y} recorded {daily.min():,} trips — {100 * (1 - daily.min() / daily.median()):.0f}% below a typical day",
-         "detail": "The date coincides with the January 2016 blizzard; weather is not in the dataset, "
-                   "so such shocks are invisible to the model."},
-        {"kicker": "Model accuracy",
-         "headline": f"{100 * t['within_20pct']:.0f}% of June trips predicted within ±20%",
-         "detail": f"Holdout RMSLE {t['rmsle']:.3f} vs {base['rmsle']:.3f} for a mean baseline "
-                   f"({100 * (1 - t['rmsle'] / base['rmsle']):.0f}% lower); median absolute error {t['medae_s'] / 60:.1f} min."},
-        {"kicker": "Reliability",
-         "headline": f"Uncertainty peaks at {int(worst_hour['pickup_hour']):02d}:00 (P90/P50 = {worst_hour['uncertainty_ratio']:.2f})",
-         "detail": f"Lowest at {int(best_hour['pickup_hour']):02d}:00 ({best_hour['uncertainty_ratio']:.2f}). "
-                   f"Calibrated P90 covers {100 * cov90:.1f}% of June trips."},
-        {"kicker": "Error hotspot",
-         "headline": f"{hotspot['taxi_zone']} ({hotspot['borough']}) has the highest pickup-zone error",
-         "detail": f"RMSLE {hotspot['rmsle']:.3f} over {int(hotspot['n']):,} June trips vs {t['rmsle']:.3f} overall."},
-        {"kicker": "Planning simulation",
-         "headline": f"P90 quotes reach {100 * p90['on_time_rate']:.1f}% on-time with "
-                     f"{p90['mean_buffer_over_point_min']:.1f} min average buffer",
-         "detail": f"A uniform buffer tuned for the same target gives {100 * uni90['on_time_rate']:.1f}% "
-                   f"with {uni90['mean_buffer_over_point_min']:.1f} min. Historical replay, not an operational result."},
+        {
+            "kicker": "Peak-hour pace",
+            "headline": f"Weekday evening trips move {abs(100 * pace_change):.0f}% "
+            f"{'faster' if pace_change > 0 else 'slower'} than weekday midday",
+            "detail": f"Median straight-line pace {peak_speed:.1f} km/h (17-19h) vs {midday_speed:.1f} km/h "
+            f"(10-15h) and {night_speed:.1f} km/h overnight (2-5h).",
+        },
+        {
+            "kicker": "Airport demand",
+            "headline": f"{100 * airport.mean():.1f}% of trips touch an airport, but {100 * dur[airport].sum() / dur.sum():.1f}% of all taxi-time",
+            "detail": "JFK, LGA and EWR trips are long and high-variance, so they dominate absolute error.",
+        },
+        {
+            "kicker": "Disruption",
+            "headline": f"{low_day:%b %d, %Y} recorded {daily.min():,} trips — {100 * (1 - daily.min() / daily.median()):.0f}% below a typical day",
+            "detail": "The date coincides with the January 2016 blizzard; weather is not in the dataset, "
+            "so such shocks are invisible to the model.",
+        },
+        {
+            "kicker": "Model accuracy",
+            "headline": f"{100 * t['within_20pct']:.0f}% of June trips predicted within ±20%",
+            "detail": f"Holdout RMSLE {t['rmsle']:.3f} vs {base['rmsle']:.3f} for a mean baseline "
+            f"({100 * (1 - t['rmsle'] / base['rmsle']):.0f}% lower); median absolute error {t['medae_s'] / 60:.1f} min.",
+        },
+        {
+            "kicker": "Reliability",
+            "headline": f"Uncertainty peaks at {int(worst_hour['pickup_hour']):02d}:00 (P90/P50 = {worst_hour['uncertainty_ratio']:.2f})",
+            "detail": f"Lowest at {int(best_hour['pickup_hour']):02d}:00 ({best_hour['uncertainty_ratio']:.2f}). "
+            f"Calibrated P90 covers {100 * cov90:.1f}% of June trips.",
+        },
+        {
+            "kicker": "Error hotspot",
+            "headline": f"{hotspot['taxi_zone']} ({hotspot['borough']}) has the highest pickup-zone error",
+            "detail": f"RMSLE {hotspot['rmsle']:.3f} over {int(hotspot['n']):,} June trips vs {t['rmsle']:.3f} overall.",
+        },
+        {
+            "kicker": "Planning simulation",
+            "headline": f"P90 quotes reach {100 * p90['on_time_rate']:.1f}% on-time with "
+            f"{p90['mean_buffer_over_point_min']:.1f} min average buffer",
+            "detail": f"A uniform buffer tuned for the same target gives {100 * uni90['on_time_rate']:.1f}% "
+            f"with {uni90['mean_buffer_over_point_min']:.1f} min. Historical replay, not an operational result.",
+        },
     ]
     q = ctx.quality
     return {
         "dataset": {
-            "raw_rows": q["n_raw"], "input_valid_rows": q["n_input_valid"], "clean_rows": q["n_clean"],
+            "raw_rows": q["n_raw"],
+            "input_valid_rows": q["n_input_valid"],
+            "clean_rows": q["n_clean"],
             "removed_pct": q["removed_pct"],
-            "start": str(cf["pickup_datetime"].min().date()), "end": str(cf["pickup_datetime"].max().date()),
-            "mean_duration_s": float(dur.mean()), "median_duration_s": float(dur.median()),
-            "p90_duration_s": float(dur.quantile(0.9)), "median_distance_km": float(cf["haversine_km"].median()),
+            "start": str(cf["pickup_datetime"].min().date()),
+            "end": str(cf["pickup_datetime"].max().date()),
+            "mean_duration_s": float(dur.mean()),
+            "median_duration_s": float(dur.median()),
+            "p90_duration_s": float(dur.quantile(0.9)),
+            "median_distance_km": float(cf["haversine_km"].median()),
             "total_taxi_hours": float(dur.sum() / 3600),
             "h3_cells": int(cf[f"pickup_h3_r{ctx.cell_res}"].nunique()),
         },
-        "model": {"name": ctx.model_card["point_model"]["name"], "test": t, "baseline": base,
-                  "validation": ctx.model_card["metrics"]["validation"], "p90_coverage": cov90,
-                  "version": ctx.model_card["version"]},
+        "model": {
+            "name": ctx.model_card["point_model"]["name"],
+            "test": t,
+            "baseline": base,
+            "validation": ctx.model_card["metrics"]["validation"],
+            "p90_coverage": cov90,
+            "version": ctx.model_card["version"],
+        },
         "daily_trips": {"dates": [d.strftime("%Y-%m-%d") for d in daily.index], "trips": daily.tolist()},
         "heatmap": {"days": DOW, **heat},
         "duration_hist": {"edges_min": hist_edges.tolist(), "counts": hist_counts.tolist()},
@@ -175,15 +204,31 @@ def _routes(ctx: PayloadContext) -> dict:
         out = []
         for row in df.itertuples(index=False):
             a, b = names.loc[row.route_from], names.loc[row.route_to]
-            out.append({
-                "from_h3": cell_to_str(row.route_from), "to_h3": cell_to_str(row.route_to),
-                "from_zone": a.taxi_zone, "to_zone": b.taxi_zone, "from_borough": a.borough, "to_borough": b.borough,
-                "from_lat": a.center_lat, "from_lon": a.center_lon, "to_lat": b.center_lat, "to_lon": b.center_lon,
-                "n": int(row.n), "actual_median_s": row.actual_median_s, "actual_p90_s": row.actual_p90_s,
-                "q50_median_s": row.q50_median_s, "q90_median_s": row.q90_median_s,
-                "uncertainty_ratio": row.uncertainty_ratio, "buffer_s": row.buffer_p90_minus_p50_s,
-                "mae_s": row.mae_s, "rmsle": row.rmsle, "bias_log": row.bias_log, "coverage_90": row.coverage_90,
-            })
+            out.append(
+                {
+                    "from_h3": cell_to_str(row.route_from),
+                    "to_h3": cell_to_str(row.route_to),
+                    "from_zone": a.taxi_zone,
+                    "to_zone": b.taxi_zone,
+                    "from_borough": a.borough,
+                    "to_borough": b.borough,
+                    "from_lat": a.center_lat,
+                    "from_lon": a.center_lon,
+                    "to_lat": b.center_lat,
+                    "to_lon": b.center_lon,
+                    "n": int(row.n),
+                    "actual_median_s": row.actual_median_s,
+                    "actual_p90_s": row.actual_p90_s,
+                    "q50_median_s": row.q50_median_s,
+                    "q90_median_s": row.q90_median_s,
+                    "uncertainty_ratio": row.uncertainty_ratio,
+                    "buffer_s": row.buffer_p90_minus_p50_s,
+                    "mae_s": row.mae_s,
+                    "rmsle": row.rmsle,
+                    "bias_log": row.bias_log,
+                    "coverage_90": row.coverage_90,
+                }
+            )
         return out
 
     return {
@@ -219,8 +264,19 @@ def _reliability(ctx: PayloadContext) -> dict:
     pz["h3"] = [cell_to_str(c) for c in pz["pickup_zone"]]
     dz = seg["by_dropoff_zone"].merge(zones, left_on="dropoff_zone", right_on="cell", how="left")
     dz["h3"] = [cell_to_str(c) for c in dz["dropoff_zone"]]
-    keep = ["h3", "taxi_zone", "borough", "n", "rmsle", "bias_log", "mae_s", "uncertainty_ratio",
-            "coverage_90", "interval_width_s", "actual_median_s"]
+    keep = [
+        "h3",
+        "taxi_zone",
+        "borough",
+        "n",
+        "rmsle",
+        "bias_log",
+        "mae_s",
+        "uncertainty_ratio",
+        "coverage_90",
+        "interval_width_s",
+        "actual_median_s",
+    ]
     return {
         "by_hour": records(seg["by_hour"]),
         "by_weekday": records(seg["by_weekday"].astype({"weekday": str})),
@@ -238,9 +294,13 @@ def _model(ctx: PayloadContext) -> dict:
     exp = serialize_experiments(ctx.experiments)
     tp = ctx.test_pred
     bins = pd.qcut(tp["pred"], 20, duplicates="drop")
-    calib = tp.groupby(bins, observed=True).agg(pred_median_s=("pred", "median"), actual_median_s=("y", "median"),
-                                                actual_p25_s=("y", lambda s: s.quantile(.25)),
-                                                actual_p75_s=("y", lambda s: s.quantile(.75)), n=("y", "size"))
+    calib = tp.groupby(bins, observed=True).agg(
+        pred_median_s=("pred", "median"),
+        actual_median_s=("y", "median"),
+        actual_p25_s=("y", lambda s: s.quantile(0.25)),
+        actual_p75_s=("y", lambda s: s.quantile(0.75)),
+        n=("y", "size"),
+    )
     imp = ctx.importance
     groups = imp.groupby("group")["shap_share"].sum().sort_values(ascending=False)
     return {
@@ -254,8 +314,11 @@ def _model(ctx: PayloadContext) -> dict:
         "importance_by_group": {k: float(v) for k, v in groups.items()},
         "beeswarm": ctx.beeswarm,
         "segment_bias": {
-            "by_distance": records(ctx.segments["by_distance"].astype({"distance_band": str})
-                                   [["distance_band", "n", "bias_log", "rmsle", "median_ape_pct"]]),
+            "by_distance": records(
+                ctx.segments["by_distance"].astype({"distance_band": str})[
+                    ["distance_band", "n", "bias_log", "rmsle", "median_ape_pct"]
+                ]
+            ),
             "by_hour": records(ctx.segments["by_hour"][["pickup_hour", "n", "bias_log", "rmsle"]]),
         },
     }
@@ -268,33 +331,53 @@ def _examples(ctx: PayloadContext, zone_lookup: dict) -> dict:
         r = rows.iloc[i]
         sv = ctx.example_sv[i]
         order = np.argsort(-np.abs(sv))
-        top = [{"feature": cols[j], "label": label(cols[j]), "group": group(cols[j]),
-                "value": float(r[cols[j]]), "shap": float(sv[j])} for j in order[:14]]
+        top = [
+            {
+                "feature": cols[j],
+                "label": label(cols[j]),
+                "group": group(cols[j]),
+                "value": float(r[cols[j]]),
+                "shap": float(sv[j]),
+            }
+            for j in order[:14]
+        ]
         rest = float(sv[order[14:]].sum())
         pz = zone_lookup.get(int(r[f"pickup_h3_r{ctx.zone_res}"]), {})
         dz = zone_lookup.get(int(r[f"dropoff_h3_r{ctx.zone_res}"]), {})
-        out.append({
-            "id": i,
-            "pickup_datetime": r["pickup_datetime"].strftime("%Y-%m-%d %H:%M"),
-            "pickup_lat": float(r["pickup_latitude"]), "pickup_lon": float(r["pickup_longitude"]),
-            "dropoff_lat": float(r["dropoff_latitude"]), "dropoff_lon": float(r["dropoff_longitude"]),
-            "passenger_count": int(r["passenger_count"]), "vendor_id": int(r["vendor_id"]),
-            "distance_km": float(r["haversine_km"]),
-            "pickup_zone": pz.get("taxi_zone", "—"), "pickup_borough": pz.get("borough", "—"),
-            "dropoff_zone": dz.get("taxi_zone", "—"), "dropoff_borough": dz.get("borough", "—"),
-            "actual_s": float(ctx.example_actual[i]), "pred_s": float(ctx.example_pred[i]),
-            "quantiles_s": {str(a): float(q[i]) for a, q in ctx.example_q.items()},
-            "base_log": ctx.explainer_base, "contributions": top, "other_features_shap": rest,
-        })
-    return {"base_value_log": ctx.explainer_base, "base_seconds": float(np.expm1(ctx.explainer_base)),
-            "examples": out}
+        out.append(
+            {
+                "id": i,
+                "pickup_datetime": r["pickup_datetime"].strftime("%Y-%m-%d %H:%M"),
+                "pickup_lat": float(r["pickup_latitude"]),
+                "pickup_lon": float(r["pickup_longitude"]),
+                "dropoff_lat": float(r["dropoff_latitude"]),
+                "dropoff_lon": float(r["dropoff_longitude"]),
+                "passenger_count": int(r["passenger_count"]),
+                "vendor_id": int(r["vendor_id"]),
+                "distance_km": float(r["haversine_km"]),
+                "pickup_zone": pz.get("taxi_zone", "—"),
+                "pickup_borough": pz.get("borough", "—"),
+                "dropoff_zone": dz.get("taxi_zone", "—"),
+                "dropoff_borough": dz.get("borough", "—"),
+                "actual_s": float(ctx.example_actual[i]),
+                "pred_s": float(ctx.example_pred[i]),
+                "quantiles_s": {str(a): float(q[i]) for a, q in ctx.example_q.items()},
+                "base_log": ctx.explainer_base,
+                "contributions": top,
+                "other_features_shap": rest,
+            }
+        )
+    return {"base_value_log": ctx.explainer_base, "base_seconds": float(np.expm1(ctx.explainer_base)), "examples": out}
 
 
 def write_app_payloads(art: ArtifactRun, ctx: PayloadContext) -> None:
     geo, zones = _zones(ctx)
-    zone_lookup = {int(c): {"taxi_zone": z, "borough": b} for c, z, b in
-                   zip(ctx.zone_result["zones"]["cell"], ctx.zone_result["zones"]["taxi_zone"],
-                       ctx.zone_result["zones"]["borough"])}
+    zone_lookup = {
+        int(c): {"taxi_zone": z, "borough": b}
+        for c, z, b in zip(
+            ctx.zone_result["zones"]["cell"], ctx.zone_result["zones"]["taxi_zone"], ctx.zone_result["zones"]["borough"]
+        )
+    }
     art.save_json(_overview(ctx), "app", "overview")
     art.save_json(geo, "app", "zones_geojson")
     art.save_json(zones, "app", "zones")

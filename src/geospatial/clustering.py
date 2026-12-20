@@ -6,6 +6,7 @@ clustering coordinates would only rediscover geography. Model error is *not* an 
 it is overlaid afterwards so we can ask "in which mobility regimes does the model struggle?"
 without circularity.
 """
+
 from __future__ import annotations
 
 import h3.api.basic_int as h3int
@@ -17,8 +18,14 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
 CLUSTER_FEATURES = [
-    "log_trips", "log_median_distance_km", "median_speed_kmh", "speed_variability",
-    "peak_share", "night_share", "weekend_share", "peak_slowdown",
+    "log_trips",
+    "log_median_distance_km",
+    "median_speed_kmh",
+    "speed_variability",
+    "peak_share",
+    "night_share",
+    "weekend_share",
+    "peak_slowdown",
 ]
 
 # Vocabulary for describing the direction of a standardized centroid coordinate.
@@ -60,10 +67,14 @@ def geographic_coherence(cells: np.ndarray, labels: np.ndarray) -> dict:
                 total += 1
                 same += lookup[nb] == lab
     shares = np.bincount(labels[labels >= 0]) / max((labels >= 0).sum(), 1)
-    baseline = float(np.sum(shares ** 2))
+    baseline = float(np.sum(shares**2))
     observed = same / total if total else float("nan")
-    return {"neighbour_agreement": observed, "random_baseline": baseline,
-            "lift": observed / baseline if baseline else float("nan"), "neighbour_pairs": total}
+    return {
+        "neighbour_agreement": observed,
+        "random_baseline": baseline,
+        "lift": observed / baseline if baseline else float("nan"),
+        "neighbour_pairs": total,
+    }
 
 
 def kmeans_sweep(Z: np.ndarray, cells: np.ndarray, k_range: list[int], n_boot: int, seed: int) -> pd.DataFrame:
@@ -77,12 +88,17 @@ def kmeans_sweep(Z: np.ndarray, cells: np.ndarray, k_range: list[int], n_boot: i
             boot = KMeans(n_clusters=k, n_init=5, random_state=seed + b + 1).fit(Z[idx])
             aris.append(adjusted_rand_score(ref.labels_, boot.predict(Z)))
         sizes = np.bincount(ref.labels_)
-        rows.append({
-            "k": k, "silhouette": float(silhouette_score(Z, ref.labels_)), "inertia": float(ref.inertia_),
-            "stability_ari_mean": float(np.mean(aris)), "stability_ari_min": float(np.min(aris)),
-            "smallest_cluster_share": float(sizes.min() / sizes.sum()),
-            "geo_coherence_lift": geographic_coherence(cells, ref.labels_)["lift"],
-        })
+        rows.append(
+            {
+                "k": k,
+                "silhouette": float(silhouette_score(Z, ref.labels_)),
+                "inertia": float(ref.inertia_),
+                "stability_ari_mean": float(np.mean(aris)),
+                "stability_ari_min": float(np.min(aris)),
+                "smallest_cluster_share": float(sizes.min() / sizes.sum()),
+                "geo_coherence_lift": geographic_coherence(cells, ref.labels_)["lift"],
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -90,10 +106,12 @@ def choose_k(sweep: pd.DataFrame, min_stability: float = 0.8, min_cluster_share:
     ok = sweep[(sweep["stability_ari_mean"] >= min_stability) & (sweep["smallest_cluster_share"] >= min_cluster_share)]
     pool = ok if len(ok) else sweep
     best = pool.loc[pool["silhouette"].idxmax()]
-    return {"k": int(best["k"]),
-            "rule": f"highest silhouette among solutions with mean bootstrap ARI >= {min_stability} "
-                    f"and no cluster below {min_cluster_share:.0%} of zones",
-            "fallback_used": not len(ok)}
+    return {
+        "k": int(best["k"]),
+        "rule": f"highest silhouette among solutions with mean bootstrap ARI >= {min_stability} "
+        f"and no cluster below {min_cluster_share:.0%} of zones",
+        "fallback_used": not len(ok),
+    }
 
 
 OUTLIER_TARGET_SHARE = 0.05
@@ -118,8 +136,14 @@ def dbscan_sweep(Z: np.ndarray, min_samples: int) -> tuple[pd.DataFrame, dict]:
         mask = labels >= 0
         sil = float(silhouette_score(Z[mask], labels[mask])) if n_clusters >= 2 and mask.sum() > n_clusters else None
         largest = float(np.bincount(labels[mask]).max() / mask.sum()) if mask.any() else None
-        row = {"eps_quantile": q, "eps": eps, "n_clusters": n_clusters, "noise_share": noise,
-               "silhouette_non_noise": sil, "largest_cluster_share": largest}
+        row = {
+            "eps_quantile": q,
+            "eps": eps,
+            "n_clusters": n_clusters,
+            "noise_share": noise,
+            "silhouette_non_noise": sil,
+            "largest_cluster_share": largest,
+        }
         rows.append(row)
         by_q[q] = {**row, "labels": labels}
         if sil is not None and noise <= 0.3 and (best is None or sil > best["silhouette_non_noise"]):
@@ -127,8 +151,7 @@ def dbscan_sweep(Z: np.ndarray, min_samples: int) -> tuple[pd.DataFrame, dict]:
     if best is not None:
         return pd.DataFrame(rows), {**best, "role": "segmentation"}
     flagged = [r for r in by_q.values() if r["noise_share"] > 0]
-    pick = (min(flagged, key=lambda r: abs(r["noise_share"] - OUTLIER_TARGET_SHARE)) if flagged
-            else by_q[min(by_q)])
+    pick = min(flagged, key=lambda r: abs(r["noise_share"] - OUTLIER_TARGET_SHARE)) if flagged else by_q[min(by_q)]
     return pd.DataFrame(rows), {**pick, "role": "outlier detection"}
 
 
@@ -138,17 +161,25 @@ def zone_resolution_table(trips: pd.DataFrame, resolutions: list[int], min_trips
     for res in resolutions:
         counts = trips.groupby(f"pickup_h3_r{res}").size()
         eligible = counts[counts >= min_trips]
-        rows.append({"resolution": res, "zones_total": int(len(counts)), "zones_eligible": int(len(eligible)),
-                     "trip_coverage": float(eligible.sum() / counts.sum()),
-                     "median_trips_per_eligible_zone": float(eligible.median()) if len(eligible) else 0.0})
+        rows.append(
+            {
+                "resolution": res,
+                "zones_total": int(len(counts)),
+                "zones_eligible": int(len(eligible)),
+                "trip_coverage": float(eligible.sum() / counts.sum()),
+                "median_trips_per_eligible_zone": float(eligible.median()) if len(eligible) else 0.0,
+            }
+        )
     return pd.DataFrame(rows)
 
 
 def choose_zone_resolution(table: pd.DataFrame, min_coverage: float = 0.9) -> dict:
     ok = table[table["trip_coverage"] >= min_coverage]
     res = int(ok["resolution"].max()) if len(ok) else int(table["resolution"].min())
-    return {"resolution": res,
-            "rule": f"finest resolution whose eligible zones still cover >= {min_coverage:.0%} of trips"}
+    return {
+        "resolution": res,
+        "rule": f"finest resolution whose eligible zones still cover >= {min_coverage:.0%} of trips",
+    }
 
 
 def name_clusters(X: pd.DataFrame, labels: np.ndarray) -> tuple[dict[int, str], pd.DataFrame]:

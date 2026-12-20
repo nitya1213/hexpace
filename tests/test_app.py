@@ -1,4 +1,5 @@
 """Flask smoke tests: an untrained install must show setup guidance; a trained one must serve real artifacts."""
+
 import pytest
 
 from app.app import create_app
@@ -7,8 +8,17 @@ from src.models.artifacts import latest_version
 from src.utils.config import load_config
 
 PAGES = ["/", "/trip", "/zones", "/reliability", "/model", "/docs"]
-APIS = ["/api/overview", "/api/zones", "/api/zones/geojson", "/api/routes", "/api/clusters",
-        "/api/reliability", "/api/model", "/api/examples", "/api/health"]
+APIS = [
+    "/api/overview",
+    "/api/zones",
+    "/api/zones/geojson",
+    "/api/routes",
+    "/api/clusters",
+    "/api/reliability",
+    "/api/model",
+    "/api/examples",
+    "/api/health",
+]
 
 
 @pytest.fixture
@@ -33,8 +43,10 @@ def test_untrained_api_returns_503_json(empty_client):
     assert res.status_code == 503
 
 
-trained = pytest.mark.skipif(latest_version(load_config().path("artifacts_dir")) is None,
-                             reason="no trained artifacts; run `python run.py pipeline`")
+trained = pytest.mark.skipif(
+    latest_version(load_config().path("artifacts_dir")) is None,
+    reason="no trained artifacts; run `python run.py pipeline`",
+)
 
 
 @pytest.fixture(scope="module")
@@ -53,14 +65,23 @@ def test_pages_and_apis(client):
 
 @trained
 def test_predict_returns_consistent_quantiles(client):
-    res = client.post("/api/predict", json={
-        "pickup_lat": 40.758, "pickup_lon": -73.9855, "dropoff_lat": 40.6413, "dropoff_lon": -73.7781,
-        "pickup_datetime": "2016-06-15T17:30", "passenger_count": 1, "vendor_id": 2})
+    res = client.post(
+        "/api/predict",
+        json={
+            "pickup_lat": 40.758,
+            "pickup_lon": -73.9855,
+            "dropoff_lat": 40.6413,
+            "dropoff_lon": -73.7781,
+            "pickup_datetime": "2016-06-15T17:30",
+            "passenger_count": 1,
+            "vendor_id": 2,
+        },
+    )
     assert res.status_code == 200, res.get_json()
     body = res.get_json()
     q = body["quantiles_s"]
     assert q["0.1"] <= q["0.5"] <= q["0.8"] <= q["0.9"]
-    assert 600 < body["prediction_s"] < 6000     # Times Square -> JFK at evening peak
+    assert 600 < body["prediction_s"] < 6000  # Times Square -> JFK at evening peak
     assert len(body["day_profile"]["hours"]) == 24
     assert body["explanation"]["contributions"]
 

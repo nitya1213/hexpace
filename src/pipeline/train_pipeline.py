@@ -7,6 +7,7 @@ model comparison & experiments -> tuning -> final model -> rolling backtest -> q
 + conformal calibration -> single holdout evaluation -> reliability analytics -> zone discovery
 -> SHAP -> versioned artifacts and app payloads.
 """
+
 from __future__ import annotations
 
 import time
@@ -102,9 +103,13 @@ def run_pipeline(config: Config) -> str:
         events = history_events(base.loc[clean_mask].reset_index(drop=True), clean_trips)
         q_idx = EXP.sample_idx(np.arange(len(frame)), 150_000, seed)
         key_cols = sorted({k for s in fs.history.specs for k in s.keys} | {"query_date"})
-        pit = LEAK.point_in_time_test(fs.history, events, frame.iloc[q_idx][key_cols],
-                                      cutoff=pd.Timestamp(config["split"]["train_end"]) + pd.Timedelta(days=1),
-                                      seed=seed)
+        pit = LEAK.point_in_time_test(
+            fs.history,
+            events,
+            frame.iloc[q_idx][key_cols],
+            cutoff=pd.Timestamp(config["split"]["train_end"]) + pd.Timedelta(days=1),
+            seed=seed,
+        )
         tr_s = EXP.sample_idx(sp.train, 200_000, seed)
         leakage = {
             "static": LEAK.static_audit(cols),
@@ -137,17 +142,25 @@ def run_pipeline(config: Config) -> str:
     candidates_final = {}
     with log_duration(logger, "Final LightGBM candidate (full fit slice)"):
         candidates_final["lightgbm"] = R.fit_lightgbm(
-            X_fit, y_fit, cols, EXP.lgbm_params(config, **lgb_search["best_params"]), seed, X_es, y_es)
+            X_fit, y_fit, cols, EXP.lgbm_params(config, **lgb_search["best_params"]), seed, X_es, y_es
+        )
     with log_duration(logger, "Final XGBoost candidate (full fit slice)"):
         candidates_final["xgboost"] = R.fit_xgboost(
-            X_fit, y_fit, cols, EXP.xgb_params(config, **xgb_search["best_params"]), seed, X_es, y_es)
+            X_fit, y_fit, cols, EXP.xgb_params(config, **xgb_search["best_params"]), seed, X_es, y_es
+        )
     cand_metrics = {k: EXP.evaluate(m, frame, sp.val) for k, m in candidates_final.items()}
     for k, m in candidates_final.items():
-        comparison.append({
-            "key": f"{k}_tuned", "model": m.name, "stage": "tuned (full train slice, lr=0.05)",
-            "train_rows": len(sp.fit), "fit_seconds": m.fit_seconds, "best_iteration": m.best_iteration,
-            **{f"val_{mk}": mv for mk, mv in cand_metrics[k].items()},
-        })
+        comparison.append(
+            {
+                "key": f"{k}_tuned",
+                "model": m.name,
+                "stage": "tuned (full train slice, lr=0.05)",
+                "train_rows": len(sp.fit),
+                "fit_seconds": m.fit_seconds,
+                "best_iteration": m.best_iteration,
+                **{f"val_{mk}": mv for mk, mv in cand_metrics[k].items()},
+            }
+        )
     selected_key = min(cand_metrics, key=lambda k: cand_metrics[k]["rmsle"])
     logger.info("Selected %s by validation RMSLE (%.4f)", selected_key, cand_metrics[selected_key]["rmsle"])
 
@@ -156,18 +169,28 @@ def run_pipeline(config: Config) -> str:
         y_train = frame["trip_duration"].to_numpy()[sp.train].astype(float)
         final = R.refit_with_iterations(candidates_final[selected_key], X_train, y_train, seed)
     val_metrics = EXP.evaluate(final, frame, sp.val)
-    comparison.append({
-        "key": "final", "model": final.name, "stage": "final (refit on Jan 29 - Apr 30)",
-        "train_rows": len(sp.train), "fit_seconds": final.fit_seconds, "best_iteration": final.best_iteration,
-        **{f"val_{mk}": mv for mk, mv in val_metrics.items()},
-    })
+    comparison.append(
+        {
+            "key": "final",
+            "model": final.name,
+            "stage": "final (refit on Jan 29 - Apr 30)",
+            "train_rows": len(sp.train),
+            "fit_seconds": final.fit_seconds,
+            "best_iteration": final.best_iteration,
+            **{f"val_{mk}": mv for mk, mv in val_metrics.items()},
+        }
+    )
     selected_params = (lgb_search if selected_key == "lightgbm" else xgb_search)["best_params"]
 
     with log_duration(logger, "Rolling-origin backtest"):
-        base_params = EXP.lgbm_params(config, **selected_params) if selected_key == "lightgbm" \
+        base_params = (
+            EXP.lgbm_params(config, **selected_params)
+            if selected_key == "lightgbm"
             else EXP.xgb_params(config, **selected_params)
-        backtest = EXP.rolling_backtest(frame, cols, base_params, selected_key, config, seed,
-                                        n_estimators=int(final.best_iteration))
+        )
+        backtest = EXP.rolling_backtest(
+            frame, cols, base_params, selected_key, config, seed, n_estimators=int(final.best_iteration)
+        )
 
     # ------------------------------------------------------ 8. quantile models
     rel_cfg = config["reliability"]
@@ -177,8 +200,17 @@ def run_pipeline(config: Config) -> str:
     with log_duration(logger, "Quantile models"):
         for alpha in rel_cfg["quantiles"]:
             q_models[alpha] = R.fit_lightgbm(
-                frame.iloc[q_fit], frame["trip_duration"].to_numpy()[q_fit].astype(float), cols, q_params, seed,
-                X_es, y_es, objective="quantile", alpha=alpha, name=f"LightGBM quantile {alpha:.2f}")
+                frame.iloc[q_fit],
+                frame["trip_duration"].to_numpy()[q_fit].astype(float),
+                cols,
+                q_params,
+                seed,
+                X_es,
+                y_es,
+                objective="quantile",
+                alpha=alpha,
+                name=f"LightGBM quantile {alpha:.2f}",
+            )
             logger.info("  q%.2f trees=%s", alpha, q_models[alpha].best_iteration)
     qens = QuantileEnsemble(q_models)
     X_val = frame.iloc[sp.val]
@@ -205,15 +237,20 @@ def run_pipeline(config: Config) -> str:
             "test_calibrated": interval_metrics(y_test, test_q),
             "calibration": calibration,
         }
-    logger.info("TEST: RMSLE=%.4f MAE=%.1fs MedAE=%.1fs | P90 coverage=%.3f",
-                test_metrics["rmsle"], test_metrics["mae_s"], test_metrics["medae_s"],
-                intervals["test_calibrated"]["quantiles"]["0.9"]["empirical_coverage"])
+    logger.info(
+        "TEST: RMSLE=%.4f MAE=%.1fs MedAE=%.1fs | P90 coverage=%.3f",
+        test_metrics["rmsle"],
+        test_metrics["mae_s"],
+        test_metrics["medae_s"],
+        intervals["test_calibrated"]["quantiles"]["0.9"]["empirical_coverage"],
+    )
 
     # Zone analytics need enough trips per zone for stable profiles, which is a different
     # trade-off from the model's feature resolution, so it gets its own data-driven choice.
     clean_frame = frame.loc[frame["is_clean"]].reset_index(drop=True)
-    zone_res_table = zone_resolution_table(clean_frame, [r for r in all_res if r >= 7],
-                                           config["clustering"]["min_trips_per_zone"])
+    zone_res_table = zone_resolution_table(
+        clean_frame, [r for r in all_res if r >= 7], config["clustering"]["min_trips_per_zone"]
+    )
     zone_res_choice = choose_zone_resolution(zone_res_table)
     zone_res = zone_res_choice["resolution"]
     logger.info("Zone analytics resolution: r%d", zone_res)
@@ -269,28 +306,46 @@ def run_pipeline(config: Config) -> str:
 
     experiments = {
         "resolution": {**res_exp, "table": res_exp["table"]},
-        "comparison": comparison, "target_transform": target_exp, "split_strategy": split_exp,
-        "tuning": {"lightgbm": lgb_search, "xgboost": xgb_search}, "backtest": backtest,
-        "selected": selected_key, "selected_params": selected_params,
+        "comparison": comparison,
+        "target_transform": target_exp,
+        "split_strategy": split_exp,
+        "tuning": {"lightgbm": lgb_search, "xgboost": xgb_search},
+        "backtest": backtest,
+        "selected": selected_key,
+        "selected_params": selected_params,
         "zone_resolution": {"table": zone_res_table, **zone_res_choice},
     }
     model_card = {
         "version": art.version,
         "created_utc": datetime.now(timezone.utc).isoformat(),
-        "data": {"source": "Kaggle NYC Taxi Trip Duration (train.csv)",
-                 "fingerprint": file_fingerprint(config.path("raw_train")),
-                 "sample_fraction": float(config.get("sample_fraction", 1.0))},
+        "data": {
+            "source": "Kaggle NYC Taxi Trip Duration (train.csv)",
+            "fingerprint": file_fingerprint(config.path("raw_train")),
+            "sample_fraction": float(config.get("sample_fraction", 1.0)),
+        },
         "config_fingerprint": config.fingerprint(),
         "environment": environment_info(),
         "h3": {"cell_resolution": cell_res, "route_resolution": route_res, "zone_resolution": zone_res},
         "features": cols,
-        "point_model": {"name": final.name, "family": selected_key, "target_transform": final.target_transform,
-                        "params": final.params, "n_estimators": final.best_iteration},
-        "quantile_models": {"alphas": qens.alphas, "offsets_log": qens.offsets,
-                            "trees": {str(a): m.best_iteration for a, m in q_models.items()}},
+        "point_model": {
+            "name": final.name,
+            "family": selected_key,
+            "target_transform": final.target_transform,
+            "params": final.params,
+            "n_estimators": final.best_iteration,
+        },
+        "quantile_models": {
+            "alphas": qens.alphas,
+            "offsets_log": qens.offsets,
+            "trees": {str(a): m.best_iteration for a, m in q_models.items()},
+        },
         "splits": split_summary,
-        "metrics": {"validation": val_metrics, "test": test_metrics, "test_input_valid": test_all_metrics,
-                    "test_baseline": test_baseline},
+        "metrics": {
+            "validation": val_metrics,
+            "test": test_metrics,
+            "test_input_valid": test_all_metrics,
+            "test_baseline": test_baseline,
+        },
         "history_snapshot_as_of": str(snapshot["as_of"].date()),
         "leakage_audit_passed": leakage["passed"],
         "shap_additivity_max_error": additivity,
@@ -305,15 +360,34 @@ def run_pipeline(config: Config) -> str:
     PAY.write_app_payloads(
         art,
         ctx=PAY.PayloadContext(
-            config=config, quality=quality.report, frame=frame, clean_frame=clean_frame, splits=sp,
-            cell_res=cell_res, route_res=route_res, zone_res=zone_res, model_card=model_card, experiments=experiments,
-            leakage=leakage, intervals=intervals, segments=segments, routes=routes, route_names=route_names,
-            simulation=simulation, zone_result=zone_result, cluster_profiles=cluster_prof,
-            importance=importance, beeswarm=beeswarm, explainer_base=explainer.base_value,
-            example_rows=example_rows, example_sv=example_sv,
-            example_actual=y_test[ex_idx], example_pred=test_pred_point[ex_idx],
+            config=config,
+            quality=quality.report,
+            frame=frame,
+            clean_frame=clean_frame,
+            splits=sp,
+            cell_res=cell_res,
+            route_res=route_res,
+            zone_res=zone_res,
+            model_card=model_card,
+            experiments=experiments,
+            leakage=leakage,
+            intervals=intervals,
+            segments=segments,
+            routes=routes,
+            route_names=route_names,
+            simulation=simulation,
+            zone_result=zone_result,
+            cluster_profiles=cluster_prof,
+            importance=importance,
+            beeswarm=beeswarm,
+            explainer_base=explainer.base_value,
+            example_rows=example_rows,
+            example_sv=example_sv,
+            example_actual=y_test[ex_idx],
+            example_pred=test_pred_point[ex_idx],
             example_q={a: q[ex_idx] for a, q in test_q.items()},
-            test_pred=test_pred, figures=fig_paths,
+            test_pred=test_pred,
+            figures=fig_paths,
             error_hist=error_distribution(y_test, test_pred_point),
         ),
     )

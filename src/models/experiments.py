@@ -11,6 +11,7 @@ Temporal design (by pickup date):
 * May is used for model selection, tuning, and conformal calibration;
 * June is evaluated exactly once, after every decision has been frozen.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,8 +41,8 @@ class Splits:
         def window(idx):
             d = frame.loc[idx, "pickup_datetime"]
             return {"rows": int(len(idx)), "start": str(d.min().date()), "end": str(d.max().date())}
-        return {k: window(getattr(self, k)) for k in
-                ["fit", "early_stop", "train", "val", "test", "test_input_valid"]}
+
+        return {k: window(getattr(self, k)) for k in ["fit", "early_stop", "train", "val", "test", "test_input_valid"]}
 
 
 def make_splits(frame: pd.DataFrame, config: dict) -> Splits:
@@ -98,28 +99,40 @@ def resolution_experiment(build_fn, resolutions: list[int], config: dict, seed: 
         with log_duration(logger, f"H3 resolution r{res}"):
             frame, cols, sp = build_fn(res)
             fit = sample_idx(sp.fit, n, seed)
-            m = R.fit_lightgbm(frame.iloc[fit], _y(frame, fit), cols, lgbm_params(config, learning_rate=0.1),
-                               seed, frame.iloc[sp.early_stop], _y(frame, sp.early_stop))
+            m = R.fit_lightgbm(
+                frame.iloc[fit],
+                _y(frame, fit),
+                cols,
+                lgbm_params(config, learning_rate=0.1),
+                seed,
+                frame.iloc[sp.early_stop],
+                _y(frame, sp.early_stop),
+            )
             metrics = evaluate(m, frame, sp.val)
             val = frame.iloc[sp.val]
             pick_col = f"pickup_h3_r{res}"
-            rows.append({
-                "resolution": res,
-                "route_resolution": res - config["features"]["h3"]["route_resolution_offset"],
-                "val_rmsle": metrics["rmsle"],
-                "val_mae_s": metrics["mae_s"],
-                "n_pickup_cells": int(frame[pick_col].nunique()),
-                "median_trips_per_cell": float(frame.groupby(pick_col).size().median()),
-                "val_route_history_coverage": float((val["hist_route_log_n"] >= np.log1p(10)).mean()),
-                "val_pickup_history_coverage": float((val["hist_pickup_zone_log_n"] >= np.log1p(30)).mean()),
-            })
+            rows.append(
+                {
+                    "resolution": res,
+                    "route_resolution": res - config["features"]["h3"]["route_resolution_offset"],
+                    "val_rmsle": metrics["rmsle"],
+                    "val_mae_s": metrics["mae_s"],
+                    "n_pickup_cells": int(frame[pick_col].nunique()),
+                    "median_trips_per_cell": float(frame.groupby(pick_col).size().median()),
+                    "val_route_history_coverage": float((val["hist_route_log_n"] >= np.log1p(10)).mean()),
+                    "val_pickup_history_coverage": float((val["hist_pickup_zone_log_n"] >= np.log1p(30)).mean()),
+                }
+            )
     table = pd.DataFrame(rows)
     best = table.loc[table["val_rmsle"].idxmin()]
     # Prefer a coarser resolution when it is within 0.001 RMSLE of the best (simpler, denser zones).
     near = table[table["val_rmsle"] <= best["val_rmsle"] + 0.001]
     chosen = int(near["resolution"].min())
-    return {"table": table, "chosen_resolution": chosen,
-            "rule": "lowest validation RMSLE; ties within 0.001 resolved toward the coarser grid"}
+    return {
+        "table": table,
+        "chosen_resolution": chosen,
+        "rule": "lowest validation RMSLE; ties within 0.001 resolved toward the coarser grid",
+    }
 
 
 def model_comparison(frame: pd.DataFrame, cols: list[str], sp: Splits, config: dict, seed: int) -> list[dict]:
@@ -133,21 +146,38 @@ def model_comparison(frame: pd.DataFrame, cols: list[str], sp: Splits, config: d
     runs = [
         ("dummy", lambda: R.fit_dummy(Xf, yf, cols), len(fit)),
         ("linear", lambda: R.fit_linear(Xf, yf, cols), len(fit)),
-        ("random_forest", lambda: R.fit_random_forest(frame.iloc[rf_fit], _y(frame, rf_fit), cols,
-                                                      mc["random_forest"], seed), len(rf_fit)),
-        ("xgboost", lambda: R.fit_xgboost(Xf, yf, cols, xgb_params(config, learning_rate=0.1), seed, Xes, yes),
-         len(fit)),
-        ("lightgbm", lambda: R.fit_lightgbm(Xf, yf, cols, lgbm_params(config, learning_rate=0.1), seed, Xes, yes),
-         len(fit)),
+        (
+            "random_forest",
+            lambda: R.fit_random_forest(frame.iloc[rf_fit], _y(frame, rf_fit), cols, mc["random_forest"], seed),
+            len(rf_fit),
+        ),
+        (
+            "xgboost",
+            lambda: R.fit_xgboost(Xf, yf, cols, xgb_params(config, learning_rate=0.1), seed, Xes, yes),
+            len(fit),
+        ),
+        (
+            "lightgbm",
+            lambda: R.fit_lightgbm(Xf, yf, cols, lgbm_params(config, learning_rate=0.1), seed, Xes, yes),
+            len(fit),
+        ),
     ]
     results = []
     for key, fn, n_train in runs:
         with log_duration(logger, f"comparison: {key}"):
             model = fn()
         metrics = evaluate(model, frame, sp.val)
-        results.append({"key": key, "model": model.name, "stage": "comparison (equal sample, base params)",
-                        "train_rows": n_train, "fit_seconds": model.fit_seconds,
-                        "best_iteration": model.best_iteration, **{f"val_{k}": v for k, v in metrics.items()}})
+        results.append(
+            {
+                "key": key,
+                "model": model.name,
+                "stage": "comparison (equal sample, base params)",
+                "train_rows": n_train,
+                "fit_seconds": model.fit_seconds,
+                "best_iteration": model.best_iteration,
+                **{f"val_{k}": v for k, v in metrics.items()},
+            }
+        )
         logger.info("  %-14s val RMSLE=%.4f MAE=%.1fs", key, metrics["rmsle"], metrics["mae_s"])
     return results
 
@@ -157,11 +187,23 @@ def target_transform_experiment(frame, cols, sp: Splits, config, seed) -> list[d
     fit = sample_idx(sp.fit, config["models"]["comparison_train_sample"], seed)
     out = []
     for how in ("none", "log1p"):
-        m = R.fit_lightgbm(frame.iloc[fit], _y(frame, fit), cols, lgbm_params(config, learning_rate=0.1), seed,
-                           frame.iloc[sp.early_stop], _y(frame, sp.early_stop), how=how)
+        m = R.fit_lightgbm(
+            frame.iloc[fit],
+            _y(frame, fit),
+            cols,
+            lgbm_params(config, learning_rate=0.1),
+            seed,
+            frame.iloc[sp.early_stop],
+            _y(frame, sp.early_stop),
+            how=how,
+        )
         metrics = evaluate(m, frame, sp.val)
-        out.append({"target": "raw seconds (L2)" if how == "none" else "log1p(seconds) (L2)",
-                    **{f"val_{k}": v for k, v in metrics.items()}})
+        out.append(
+            {
+                "target": "raw seconds (L2)" if how == "none" else "log1p(seconds) (L2)",
+                **{f"val_{k}": v for k, v in metrics.items()},
+            }
+        )
     return out
 
 
@@ -177,19 +219,34 @@ def split_strategy_experiment(frame, cols, sp: Splits, config, seed) -> list[dic
     rand_fit = sample_idx(np.setdiff1d(rand_train, rand_es), n, seed)
 
     def run(fit, es, hold):
-        m = R.fit_lightgbm(frame.iloc[fit], _y(frame, fit), cols, lgbm_params(config, learning_rate=0.1), seed,
-                           frame.iloc[es], _y(frame, es))
+        m = R.fit_lightgbm(
+            frame.iloc[fit],
+            _y(frame, fit),
+            cols,
+            lgbm_params(config, learning_rate=0.1),
+            seed,
+            frame.iloc[es],
+            _y(frame, es),
+        )
         return m, evaluate(m, frame, hold)
 
     m_rand, rand_metrics = run(rand_fit, rand_es, rand_hold)
     m_temp, temp_metrics = run(sample_idx(sp.fit, n, seed), sp.early_stop, sp.val)
     return [
-        {"strategy": "random 80/20 (Jan 29 - May 31 shuffled)", "evaluated_on": "random 20% holdout",
-         "estimate_rmsle": rand_metrics["rmsle"], "estimate_mae_s": rand_metrics["mae_s"],
-         "future_june_rmsle": evaluate(m_rand, frame, sp.test)["rmsle"]},
-        {"strategy": "temporal (train <= Apr 30)", "evaluated_on": "May (future month)",
-         "estimate_rmsle": temp_metrics["rmsle"], "estimate_mae_s": temp_metrics["mae_s"],
-         "future_june_rmsle": evaluate(m_temp, frame, sp.test)["rmsle"]},
+        {
+            "strategy": "random 80/20 (Jan 29 - May 31 shuffled)",
+            "evaluated_on": "random 20% holdout",
+            "estimate_rmsle": rand_metrics["rmsle"],
+            "estimate_mae_s": rand_metrics["mae_s"],
+            "future_june_rmsle": evaluate(m_rand, frame, sp.test)["rmsle"],
+        },
+        {
+            "strategy": "temporal (train <= Apr 30)",
+            "evaluated_on": "May (future month)",
+            "estimate_rmsle": temp_metrics["rmsle"],
+            "estimate_mae_s": temp_metrics["mae_s"],
+            "future_june_rmsle": evaluate(m_temp, frame, sp.test)["rmsle"],
+        },
     ]
 
 
@@ -221,21 +278,32 @@ def random_search(frame, cols, sp: Splits, config, seed, family: str, n_iter: in
         cand = {k: (float(v) if isinstance(v, (float, np.floating)) else int(v)) for k, v in cand.items()}
         params = {**base, **cand, "learning_rate": 0.1}
         fit_fn = R.fit_lightgbm if family == "lightgbm" else R.fit_xgboost
-        m = fit_fn(frame.iloc[fit], _y(frame, fit), cols, params, seed,
-                   frame.iloc[sp.early_stop], _y(frame, sp.early_stop))
+        m = fit_fn(
+            frame.iloc[fit], _y(frame, fit), cols, params, seed, frame.iloc[sp.early_stop], _y(frame, sp.early_stop)
+        )
         metrics = evaluate(m, frame, sp.val)
-        trials.append({"trial": i, **cand, "best_iteration": m.best_iteration,
-                       "val_rmsle": metrics["rmsle"], "val_mae_s": metrics["mae_s"]})
+        trials.append(
+            {
+                "trial": i,
+                **cand,
+                "best_iteration": m.best_iteration,
+                "val_rmsle": metrics["rmsle"],
+                "val_mae_s": metrics["mae_s"],
+            }
+        )
         logger.info("  %s trial %d: RMSLE=%.4f %s", family, i, metrics["rmsle"], cand)
     table = pd.DataFrame(trials).sort_values("val_rmsle").reset_index(drop=True)
     best = {k: table.iloc[0][k] for k in space}
-    best = {k: (int(v) if float(v).is_integer() and k not in ("colsample_bytree", "subsample", "reg_lambda")
-                else float(v)) for k, v in best.items()}
+    best = {
+        k: (int(v) if float(v).is_integer() and k not in ("colsample_bytree", "subsample", "reg_lambda") else float(v))
+        for k, v in best.items()
+    }
     return {"family": family, "trials": table, "best_params": best}
 
 
-def rolling_backtest(frame, cols, params: dict, family: str, config, seed, n_estimators: int,
-                     max_rows: int = 500_000) -> list[dict]:
+def rolling_backtest(
+    frame, cols, params: dict, family: str, config, seed, n_estimators: int, max_rows: int = 500_000
+) -> list[dict]:
     """Rolling-origin time-series CV: train on all months before M, evaluate on month M."""
     warm = pd.Timestamp(config["split"]["warmup_end"])
     val_end = pd.Timestamp(config["split"]["validation_end"])
@@ -251,8 +319,15 @@ def rolling_backtest(frame, cols, params: dict, family: str, config, seed, n_est
         fit_fn = R.fit_lightgbm if family == "lightgbm" else R.fit_xgboost
         m = fit_fn(frame.iloc[tr], _y(frame, tr), cols, p, seed)
         metrics = evaluate(m, frame, ev)
-        folds.append({"eval_month": month_start.strftime("%Y-%m"), "train_rows": int(len(tr)),
-                      "eval_rows": int(len(ev)), "rmsle": metrics["rmsle"], "mae_s": metrics["mae_s"],
-                      "medae_s": metrics["medae_s"]})
+        folds.append(
+            {
+                "eval_month": month_start.strftime("%Y-%m"),
+                "train_rows": int(len(tr)),
+                "eval_rows": int(len(ev)),
+                "rmsle": metrics["rmsle"],
+                "mae_s": metrics["mae_s"],
+                "medae_s": metrics["medae_s"],
+            }
+        )
         logger.info("  backtest %s: RMSLE=%.4f", folds[-1]["eval_month"], metrics["rmsle"])
     return folds

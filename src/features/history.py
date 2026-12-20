@@ -14,6 +14,7 @@ A rolling window (instead of an expanding one) keeps count features stationary: 
 expanding count grows over time and would systematically differ between train and
 serving, a subtle form of train/serve skew.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -49,8 +50,12 @@ class PointInTimeHistory:
             sq_logdur=events["log_duration"] ** 2,
             available_date=pd.to_datetime(events["available_date"]).dt.normalize(),
         )
-        agg = {"n": ("log_duration", "size"), "s_logdur": ("log_duration", "sum"),
-               "s2_logdur": ("sq_logdur", "sum"), "s_logspeed": ("log_speed", "sum")}
+        agg = {
+            "n": ("log_duration", "size"),
+            "s_logdur": ("log_duration", "sum"),
+            "s2_logdur": ("sq_logdur", "sum"),
+            "s_logspeed": ("log_speed", "sum"),
+        }
 
         self._global = self._cumulate(ev.groupby("available_date").agg(**agg).reset_index(), [])
         for spec in self.specs:
@@ -93,7 +98,7 @@ class PointInTimeHistory:
         out = pd.DataFrame(index=w.index)
         with np.errstate(invalid="ignore", divide="ignore"):
             mean_k = np.where(n > 0, w["s_logdur"] / np.maximum(n, 1), 0.0)
-            var_k = np.where(n > 1, w["s2_logdur"] / np.maximum(n, 1) - mean_k ** 2, 0.0)
+            var_k = np.where(n > 1, w["s2_logdur"] / np.maximum(n, 1) - mean_k**2, 0.0)
         var_k = np.clip(var_k, 0.0, None)
         if "mean_logdur" in spec.stats:
             out[f"hist_{spec.name}_mean_logdur"] = (w["s_logdur"] + m * p_mean) / (n + m)
@@ -108,12 +113,14 @@ class PointInTimeHistory:
         g = self._window(self._global, queries, [])
         n = g["n"].clip(lower=1)
         mean = g["s_logdur"] / n
-        prior = pd.DataFrame({
-            "query_date": g["query_date"],
-            "mean": mean,
-            "var": (g["s2_logdur"] / n - mean ** 2).clip(lower=0),
-            "speed": g["s_logspeed"] / n,
-        })
+        prior = pd.DataFrame(
+            {
+                "query_date": g["query_date"],
+                "mean": mean,
+                "var": (g["s2_logdur"] / n - mean**2).clip(lower=0),
+                "speed": g["s_logspeed"] / n,
+            }
+        )
         # Days with no history at all (start of the data) have no legitimate prior: any
         # data-derived fallback would come from the future. They stay NaN (warm-up rows).
         prior.loc[g["n"] == 0, ["mean", "var", "speed"]] = np.nan

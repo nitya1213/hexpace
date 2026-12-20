@@ -8,6 +8,7 @@ input validation and error handling. Uses only the standard library. The app is 
 the test also confirms that the served artifact version and, when run from the project
 folder, the files under artifacts/ are unchanged afterwards. Exits non-zero on any failure.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,14 +21,30 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["/", "/trip", "/zones", "/reliability", "/model", "/docs"]
-APIS = ["/api/overview", "/api/zones", "/api/zones/geojson", "/api/routes", "/api/clusters",
-        "/api/reliability", "/api/model", "/api/examples"]
-TRIP_KEYS = ("pickup_lat", "pickup_lon", "dropoff_lat", "dropoff_lon", "pickup_datetime",
-             "passenger_count", "vendor_id")
+APIS = [
+    "/api/overview",
+    "/api/zones",
+    "/api/zones/geojson",
+    "/api/routes",
+    "/api/clusters",
+    "/api/reliability",
+    "/api/model",
+    "/api/examples",
+]
+TRIP_KEYS = (
+    "pickup_lat",
+    "pickup_lon",
+    "dropoff_lat",
+    "dropoff_lon",
+    "pickup_datetime",
+    "passenger_count",
+    "vendor_id",
+)
 
 
-def request(base: str, path: str, body: dict | None = None, raw: bytes | None = None,
-            content_type: str = "application/json") -> tuple[int, bytes]:
+def request(
+    base: str, path: str, body: dict | None = None, raw: bytes | None = None, content_type: str = "application/json"
+) -> tuple[int, bytes]:
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
     req = urllib.request.Request(base + path, data=data, headers={"Content-Type": content_type} if data else {})
     try:
@@ -39,8 +56,15 @@ def request(base: str, path: str, body: dict | None = None, raw: bytes | None = 
 
 def artifact_state() -> dict[str, tuple[int, int]]:
     root = ROOT / "artifacts"
-    return {str(p.relative_to(root)): (p.stat().st_size, p.stat().st_mtime_ns)
-            for p in sorted(root.rglob("*")) if p.is_file()} if root.exists() else {}
+    return (
+        {
+            str(p.relative_to(root)): (p.stat().st_size, p.stat().st_mtime_ns)
+            for p in sorted(root.rglob("*"))
+            if p.is_file()
+        }
+        if root.exists()
+        else {}
+    )
 
 
 def main() -> int:
@@ -84,16 +108,26 @@ def main() -> int:
         status, body = request(base, "/api/predict", trip)
         result = json.loads(body) if status == 200 else {}
         q = result.get("quantiles_s", {})
-        check("POST /api/predict with example trip", status == 200 and result.get("prediction_s", 0) > 0,
-              f"status {status} {body[:200]!r}")
-        check("quantiles are ordered P10 <= P50 <= P80 <= P90",
-              bool(q) and q["0.1"] <= q["0.5"] <= q["0.8"] <= q["0.9"], str(q))
+        check(
+            "POST /api/predict with example trip",
+            status == 200 and result.get("prediction_s", 0) > 0,
+            f"status {status} {body[:200]!r}",
+        )
+        check(
+            "quantiles are ordered P10 <= P50 <= P80 <= P90",
+            bool(q) and q["0.1"] <= q["0.5"] <= q["0.8"] <= q["0.9"],
+            str(q),
+        )
         check("day profile has 24 hours", len(result.get("day_profile", {}).get("hours", [])) == 24)
-        print(f"        example {example['pickup_zone']} -> {example['dropoff_zone']}: "
-              f"predicted {result.get('prediction_s', 0) / 60:.1f} min, actual {example['actual_s'] / 60:.1f} min")
+        print(
+            f"        example {example['pickup_zone']} -> {example['dropoff_zone']}: "
+            f"predicted {result.get('prediction_s', 0) / 60:.1f} min, actual {example['actual_s'] / 60:.1f} min"
+        )
 
     status, body = request(base, "/api/predict", {"pickup_lat": 10})
-    check("invalid trip returns 422 with field errors", status == 422 and "fields" in json.loads(body), f"status {status}")
+    check(
+        "invalid trip returns 422 with field errors", status == 422 and "fields" in json.loads(body), f"status {status}"
+    )
     status, _ = request(base, "/api/predict", raw=b"x", content_type="text/plain")
     check("non-JSON body returns 400", status == 400, f"status {status}")
     status, _ = request(base, "/api/examples/999999")

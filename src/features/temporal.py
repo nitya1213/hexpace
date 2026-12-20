@@ -1,4 +1,5 @@
 """Calendar features derived only from the pickup timestamp."""
+
 from __future__ import annotations
 
 import numpy as np

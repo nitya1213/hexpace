@@ -1,4 +1,5 @@
 """Consistent logging setup for pipeline scripts and the web application."""
+
 from __future__ import annotations
 
 import logging

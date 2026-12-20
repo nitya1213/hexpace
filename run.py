@@ -7,6 +7,7 @@
 
 `serve` reads its defaults from MMI_HOST, MMI_PORT and MMI_DEBUG (see .env.example).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,8 +30,10 @@ def setup_data(args: argparse.Namespace) -> None:
     archive = PROJECT_ROOT / args.archive
     raw_dir = PROJECT_ROOT / "data" / "raw"
     if not archive.exists():
-        sys.exit(f"Archive not found: {archive}\nDownload it from "
-                 "https://www.kaggle.com/competitions/nyc-taxi-trip-duration/data")
+        sys.exit(
+            f"Archive not found: {archive}\nDownload it from "
+            "https://www.kaggle.com/competitions/nyc-taxi-trip-duration/data"
+        )
     raw_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(archive) as outer:
         for name in outer.namelist():
@@ -61,8 +64,13 @@ def fetch_taxi_zones() -> None:
             zipfile.ZipFile(BytesIO(resp.read())).extractall(target)
         logger.info("Downloaded NYC TLC taxi zones into %s", target)
     except OSError as exc:
-        logger.warning("Could not download taxi zones (%s). Zones will be labelled by H3 index only; "
-                       "download %s manually into %s to enable names.", exc, TAXI_ZONES_URL, target)
+        logger.warning(
+            "Could not download taxi zones (%s). Zones will be labelled by H3 index only; "
+            "download %s manually into %s to enable names.",
+            exc,
+            TAXI_ZONES_URL,
+            target,
+        )
 
 
 def pipeline(args: argparse.Namespace) -> None:

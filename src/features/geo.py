@@ -1,4 +1,5 @@
 """Vectorised geometric features and H3 indexing."""
+
 from __future__ import annotations
 
 from typing import Iterable
@@ -46,9 +47,9 @@ def grid_distance_km(lat1, lon1, lat2, lon2, rotation_deg: float):
 def latlng_to_cells(lat: Iterable[float], lng: Iterable[float], resolution: int) -> np.ndarray:
     """Map coordinates to H3 cells (int64 representation)."""
     to_cell = h3int.latlng_to_cell
-    return np.fromiter(
-        (to_cell(a, b, resolution) for a, b in zip(lat, lng)), dtype=np.uint64, count=len(lat)
-    ).astype(np.int64)
+    return np.fromiter((to_cell(a, b, resolution) for a, b in zip(lat, lng)), dtype=np.uint64, count=len(lat)).astype(
+        np.int64
+    )
 
 
 def parent_cells(cells: np.ndarray, resolution: int) -> np.ndarray:
@@ -56,7 +57,8 @@ def parent_cells(cells: np.ndarray, resolution: int) -> np.ndarray:
     uniques, inverse = np.unique(cells, return_inverse=True)
     parents = np.fromiter(
         (to_parent(int(np.uint64(c)), resolution) for c in uniques.astype(np.uint64)),
-        dtype=np.uint64, count=len(uniques),
+        dtype=np.uint64,
+        count=len(uniques),
     ).astype(np.int64)
     return parents[inverse]
 

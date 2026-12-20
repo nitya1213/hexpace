@@ -1,4 +1,5 @@
 """JSON API backed exclusively by trained artifacts."""
+
 from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify, request
@@ -11,8 +12,13 @@ logger = get_logger(__name__)
 api_bp = Blueprint("api", __name__)
 
 PAYLOAD_ENDPOINTS = {
-    "overview": "overview", "zones": "zones", "zones/geojson": "zones_geojson", "routes": "routes",
-    "clusters": "clusters", "reliability": "reliability", "model": "model",
+    "overview": "overview",
+    "zones": "zones",
+    "zones/geojson": "zones_geojson",
+    "routes": "routes",
+    "clusters": "clusters",
+    "reliability": "reliability",
+    "model": "model",
 }
 
 
@@ -43,8 +49,10 @@ def health():
 @api_bp.route("/examples")
 def examples():
     data = _store().payload("examples")
-    summary = [{k: e[k] for k in ("id", "pickup_datetime", "pickup_zone", "dropoff_zone", "distance_km",
-                                   "actual_s", "pred_s")} for e in data["examples"]]
+    summary = [
+        {k: e[k] for k in ("id", "pickup_datetime", "pickup_zone", "dropoff_zone", "distance_km", "actual_s", "pred_s")}
+        for e in data["examples"]
+    ]
     return jsonify({"base_seconds": data["base_seconds"], "examples": summary})
 
 

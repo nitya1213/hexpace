@@ -3,6 +3,7 @@
 All models predict trip duration in seconds through :class:`TrainedModel`, regardless of
 whether they were trained on the raw or the log-transformed target.
 """
+
 from __future__ import annotations
 
 import time
@@ -77,8 +78,17 @@ def fit_random_forest(X, y, cols, params: dict, seed: int, how="log1p") -> Train
 
 
 def fit_lightgbm(
-    X, y, cols, params: dict, seed: int, X_es=None, y_es=None, how="log1p",
-    objective: str = "regression", alpha: float | None = None, name: str = "LightGBM",
+    X,
+    y,
+    cols,
+    params: dict,
+    seed: int,
+    X_es=None,
+    y_es=None,
+    how="log1p",
+    objective: str = "regression",
+    alpha: float | None = None,
+    name: str = "LightGBM",
 ) -> TrainedModel:
     params = dict(params)
     es_rounds = params.pop("early_stopping_rounds", None)
@@ -101,8 +111,11 @@ def fit_xgboost(X, y, cols, params: dict, seed: int, X_es=None, y_es=None, how="
     es_rounds = params.pop("early_stopping_rounds", None)
     use_es = X_es is not None and es_rounds
     est = xgb.XGBRegressor(
-        tree_method="hist", random_state=seed, n_jobs=-1,
-        early_stopping_rounds=es_rounds if use_es else None, **params,
+        tree_method="hist",
+        random_state=seed,
+        n_jobs=-1,
+        early_stopping_rounds=es_rounds if use_es else None,
+        **params,
     )
     fit_kwargs = {"verbose": False}
     if use_es:
@@ -117,8 +130,17 @@ def refit_with_iterations(model: TrainedModel, X, y, seed: int) -> TrainedModel:
     params = {k: v for k, v in model.params.items() if k != "early_stopping_rounds"}
     params["n_estimators"] = int(model.best_iteration)
     if isinstance(model.estimator, lgb.LGBMRegressor):
-        refit = fit_lightgbm(X, y, model.feature_cols, params, seed, how=model.target_transform,
-                             objective=model.objective, alpha=model.alpha, name=model.name)
+        refit = fit_lightgbm(
+            X,
+            y,
+            model.feature_cols,
+            params,
+            seed,
+            how=model.target_transform,
+            objective=model.objective,
+            alpha=model.alpha,
+            name=model.name,
+        )
     elif isinstance(model.estimator, xgb.XGBRegressor):
         refit = fit_xgboost(X, y, model.feature_cols, params, seed, how=model.target_transform)
     else:

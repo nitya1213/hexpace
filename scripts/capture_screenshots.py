@@ -7,6 +7,7 @@
 Requires a local Google Chrome / Chromium. Screens are captured from the live app, so they always
 reflect the currently published artifact version.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,7 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CHROME_CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "google-chrome", "chromium", "chromium-browser",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
 ]
 
 # Wait until data has loaded, Plotly has drawn and every MapLibre map has finished loading tiles.
@@ -90,10 +93,21 @@ def find_chrome() -> str:
 
 async def capture(base: str, out: Path, port: int, theme: str, only: set[str]) -> None:
     profile = tempfile.mkdtemp(prefix="mmi-chrome-")
-    proc = subprocess.Popen([
-        find_chrome(), "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-        "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--hide-scrollbars", "--window-size=1600,1000",
-        "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(
+        [
+            find_chrome(),
+            "--headless=new",
+            f"--remote-debugging-port={port}",
+            f"--user-data-dir={profile}",
+            "--use-angle=swiftshader",
+            "--enable-unsafe-swiftshader",
+            "--hide-scrollbars",
+            "--window-size=1600,1000",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         for _ in range(50):
             try:
@@ -107,21 +121,27 @@ async def capture(base: str, out: Path, port: int, theme: str, only: set[str]) -
         cdp = CDP(await websocket_connect(page["webSocketDebuggerUrl"], max_message_size=200 * 1024 * 1024))
         await cdp.send("Page.enable")
         # Pick the app theme the same way a user does: through the saved preference.
-        await cdp.send("Page.addScriptToEvaluateOnNewDocument",
-                       source=f"try {{ localStorage.setItem('mmi-theme', '{theme}'); }} catch (e) {{}}")
+        await cdp.send(
+            "Page.addScriptToEvaluateOnNewDocument",
+            source=f"try {{ localStorage.setItem('mmi-theme', '{theme}'); }} catch (e) {{}}",
+        )
         out.mkdir(parents=True, exist_ok=True)
         for name, path, height, anchor, action in SHOTS:
             if only and name not in only:
                 continue
-            await cdp.send("Emulation.setDeviceMetricsOverride", width=1600, height=height, deviceScaleFactor=1, mobile=False)
+            await cdp.send(
+                "Emulation.setDeviceMetricsOverride", width=1600, height=height, deviceScaleFactor=1, mobile=False
+            )
             await cdp.send("Page.navigate", url=base.rstrip("/") + path)
             status = await cdp.evaluate(READY)
             if action:
                 await cdp.evaluate(action)
                 status = await cdp.evaluate(READY)
             if anchor:
-                await cdp.evaluate(f"document.querySelector('{anchor}')?.closest('section, .panel')"
-                                   f"?.scrollIntoView({{block: 'start'}}); window.scrollBy(0, -24)")
+                await cdp.evaluate(
+                    f"document.querySelector('{anchor}')?.closest('section, .panel')"
+                    f"?.scrollIntoView({{block: 'start'}}); window.scrollBy(0, -24)"
+                )
                 await cdp.evaluate(READY)
             shot = await cdp.send("Page.captureScreenshot", format="jpeg", quality=85)
             target = out / f"{name}.jpg"

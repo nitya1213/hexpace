@@ -1,4 +1,5 @@
 """Human-readable names and groups for model features (used in reports and the app)."""
+
 from __future__ import annotations
 
 FEATURE_LABELS: dict[str, tuple[str, str]] = {

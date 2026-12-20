@@ -1,4 +1,5 @@
 """Server-rendered page shells; data is fetched client-side from the JSON API."""
+
 from __future__ import annotations
 
 from flask import Blueprint, abort, current_app, render_template, send_file
@@ -49,8 +50,13 @@ def docs():
     if not store.ready:
         raise ArtifactsNotReady("Models have not been trained yet.")
     model = store.payload("model")
-    return _page("docs.html", "docs", exp=model["experiments"], quality=model["quality"],
-                 intervals=store.payload("reliability")["intervals"])
+    return _page(
+        "docs.html",
+        "docs",
+        exp=model["experiments"],
+        quality=model["quality"],
+        intervals=store.payload("reliability")["intervals"],
+    )
 
 
 @pages_bp.route("/figures/<name>.png")

@@ -1,4 +1,5 @@
 """End-to-end feature construction for training and for single-trip serving."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,14 +13,38 @@ from src.features.temporal import add_temporal_features
 
 BASE_FEATURES = [
     # trip request
-    "vendor_id", "passenger_count",
-    "pickup_latitude", "pickup_longitude", "dropoff_latitude", "dropoff_longitude",
+    "vendor_id",
+    "passenger_count",
+    "pickup_latitude",
+    "pickup_longitude",
+    "dropoff_latitude",
+    "dropoff_longitude",
     # geometry
-    "haversine_km", "log_haversine_km", "grid_distance_km", "bearing_sin", "bearing_cos",
-    "delta_lat", "delta_lon", "center_lat", "center_lon", "pickup_airport", "dropoff_airport",
+    "haversine_km",
+    "log_haversine_km",
+    "grid_distance_km",
+    "bearing_sin",
+    "bearing_cos",
+    "delta_lat",
+    "delta_lon",
+    "center_lat",
+    "center_lon",
+    "pickup_airport",
+    "dropoff_airport",
     # time
-    "pickup_hour", "pickup_dow", "minute_of_day", "hour_of_week", "is_weekend", "is_holiday",
-    "is_peak_morning", "is_peak_evening", "is_night", "time_sin", "time_cos", "dow_sin", "dow_cos",
+    "pickup_hour",
+    "pickup_dow",
+    "minute_of_day",
+    "hour_of_week",
+    "is_weekend",
+    "is_holiday",
+    "is_peak_morning",
+    "is_peak_evening",
+    "is_night",
+    "time_sin",
+    "time_cos",
+    "dow_sin",
+    "dow_cos",
 ]
 
 HOUR_BAND_HOURS = 3
@@ -48,8 +73,15 @@ def build_base_frame(df: pd.DataFrame, config: dict, resolutions: list[int]) -> 
     geo = add_geometric_features(df, config)
     tmp = add_temporal_features(df["pickup_datetime"], config)
     cells = add_h3_cells(df, resolutions)
-    keep = ["vendor_id", "passenger_count", "pickup_latitude", "pickup_longitude",
-            "dropoff_latitude", "dropoff_longitude", "pickup_datetime"]
+    keep = [
+        "vendor_id",
+        "passenger_count",
+        "pickup_latitude",
+        "pickup_longitude",
+        "dropoff_latitude",
+        "dropoff_longitude",
+        "pickup_datetime",
+    ]
     frame = pd.concat([df[keep], geo, tmp, cells], axis=1)
     frame["hour_band"] = (frame["pickup_hour"] // HOUR_BAND_HOURS).astype(np.int8)
     frame["query_date"] = frame["pickup_datetime"].dt.normalize()

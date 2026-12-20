@@ -11,11 +11,11 @@ def test_clean_fixture_passes_all_rules(config, trips):
 
 def test_each_rule_removes_its_bad_row(config, trips):
     bad = trips.copy()
-    bad.loc[0, "pickup_latitude"] = 0.0                     # invalid_coordinates
-    bad.loc[1, "passenger_count"] = 0                       # invalid_passenger_count
+    bad.loc[0, "pickup_latitude"] = 0.0  # invalid_coordinates
+    bad.loc[1, "passenger_count"] = 0  # invalid_passenger_count
     bad.loc[2, ["dropoff_latitude", "dropoff_longitude"]] = bad.loc[2, ["pickup_latitude", "pickup_longitude"]].values
-    bad.loc[3, "trip_duration"] = 20                        # too_short + timestamp mismatch
-    bad.loc[4, "trip_duration"] = 86_000                    # extreme_duration (+ mismatch)
+    bad.loc[3, "trip_duration"] = 20  # too_short + timestamp mismatch
+    bad.loc[4, "trip_duration"] = 86_000  # extreme_duration (+ mismatch)
     bad.loc[4, "dropoff_datetime"] = bad.loc[4, "pickup_datetime"] + pd.Timedelta(seconds=86_000)
     bad = pd.concat([bad, bad.iloc[[10]]], ignore_index=True)  # duplicate (same fields)
     bad.loc[len(bad) - 1, "id"] = "dup"

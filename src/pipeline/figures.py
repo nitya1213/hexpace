@@ -1,4 +1,5 @@
 """Static, documentation-grade figures (Matplotlib + GeoPandas) in the product's dark theme."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,8 +14,18 @@ import pandas as pd  # noqa: E402
 
 BG, GRID, TEXT, MUTED = "#0b1220", "#1c2740", "#e6edf7", "#8a97b0"
 CYAN, AMBER, ROSE, VIOLET = "#2dd4bf", "#fbbf24", "#fb7185", "#a78bfa"
-CLUSTER_COLORS = ["#2dd4bf", "#60a5fa", "#fbbf24", "#f472b6", "#a78bfa", "#34d399", "#fb923c", "#e879f9",
-                  "#22d3ee", "#facc15"]
+CLUSTER_COLORS = [
+    "#2dd4bf",
+    "#60a5fa",
+    "#fbbf24",
+    "#f472b6",
+    "#a78bfa",
+    "#34d399",
+    "#fb923c",
+    "#e879f9",
+    "#22d3ee",
+    "#facc15",
+]
 
 
 def _style(fig, axes):
@@ -53,8 +64,14 @@ def model_comparison(rows: list[dict], out: Path) -> str:
 def reliability_by_hour(by_hour: pd.DataFrame, out: Path) -> str:
     fig, ax = plt.subplots(figsize=(9, 4.2))
     h = by_hour["pickup_hour"]
-    ax.fill_between(h, by_hour["q50_median_s"] / 60, by_hour["q90_median_s"] / 60, color=CYAN, alpha=0.18,
-                    label="P50 → P90 (median trip)")
+    ax.fill_between(
+        h,
+        by_hour["q50_median_s"] / 60,
+        by_hour["q90_median_s"] / 60,
+        color=CYAN,
+        alpha=0.18,
+        label="P50 → P90 (median trip)",
+    )
     ax.plot(h, by_hour["q50_median_s"] / 60, color=CYAN, lw=2, label="Predicted P50")
     ax.plot(h, by_hour["q90_median_s"] / 60, color=AMBER, lw=1.6, ls="--", label="Predicted P90")
     ax.plot(h, by_hour["actual_median_s"] / 60, color=TEXT, lw=1.2, marker="o", ms=3, label="Observed median")
@@ -74,8 +91,9 @@ def cluster_map(zones: gpd.GeoDataFrame, taxi_zones: gpd.GeoDataFrame | None, na
     if len(other):
         other.plot(ax=ax, color="#1e293b", edgecolor="none")
     for c, name in sorted(names.items()):
-        zones[zones["cluster"] == c].plot(ax=ax, color=CLUSTER_COLORS[c % len(CLUSTER_COLORS)],
-                                          edgecolor=BG, linewidth=0.2, label=name)
+        zones[zones["cluster"] == c].plot(
+            ax=ax, color=CLUSTER_COLORS[c % len(CLUSTER_COLORS)], edgecolor=BG, linewidth=0.2, label=name
+        )
     ax.set_xlim(-74.05, -73.75)
     ax.set_ylim(40.60, 40.88)
     ax.set_title("Discovered mobility regimes (K-Means on zone behaviour)")

@@ -33,8 +33,16 @@ def test_interval_coverage():
 
 
 def test_segment_table_min_n_and_uncertainty_columns():
-    df = pd.DataFrame({"seg": ["a"] * 5 + ["b"], "y": [100.0] * 6, "pred": [110.0] * 6,
-                       "q10": [80.0] * 6, "q50": [100.0] * 6, "q90": [150.0] * 6})
+    df = pd.DataFrame(
+        {
+            "seg": ["a"] * 5 + ["b"],
+            "y": [100.0] * 6,
+            "pred": [110.0] * 6,
+            "q10": [80.0] * 6,
+            "q50": [100.0] * 6,
+            "q90": [150.0] * 6,
+        }
+    )
     t = segment_table(df, "seg", min_n=2)
     assert t["seg"].tolist() == ["a"]
     assert t.loc[0, "uncertainty_ratio"] == pytest.approx(1.5)

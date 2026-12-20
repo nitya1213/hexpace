@@ -1,4 +1,5 @@
 """Configuration loading and project-relative path resolution."""
+
 from __future__ import annotations
 
 import copy
