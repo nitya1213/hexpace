@@ -3,11 +3,14 @@
     python run.py setup-data            # unpack nyc-taxi-trip-duration.zip into data/raw/
     python run.py pipeline              # train, evaluate and publish a new artifact version
     python run.py pipeline --sample 0.1 # quick development run on a 10% sample
-    python run.py serve [--port 5000]   # launch the web application
+    python run.py serve [--port 5055]   # launch the web application
+
+`serve` reads its defaults from MMI_HOST, MMI_PORT and MMI_DEBUG (see .env.example).
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import warnings
 import zipfile
@@ -73,7 +76,7 @@ def pipeline(args: argparse.Namespace) -> None:
 def serve(args: argparse.Namespace) -> None:
     from app.app import create_app
 
-    create_app().run(host=args.host, port=args.port, debug=args.debug)
+    create_app().run(host=args.host, port=args.port, debug=args.debug, load_dotenv=False)
 
 
 def main() -> None:
@@ -90,9 +93,9 @@ def main() -> None:
     p.set_defaults(func=pipeline)
 
     p = sub.add_parser("serve", help="Run the web application")
-    p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=5000)
-    p.add_argument("--debug", action="store_true")
+    p.add_argument("--host", default=os.environ.get("MMI_HOST", "127.0.0.1"))
+    p.add_argument("--port", type=int, default=int(os.environ.get("MMI_PORT", "5055")))
+    p.add_argument("--debug", action="store_true", default=os.environ.get("MMI_DEBUG", "0") == "1")
     p.set_defaults(func=serve)
 
     args = parser.parse_args()
