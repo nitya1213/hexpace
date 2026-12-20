@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Trip Intelligence{% endblock %}
+{% block content %}
+<header class="page-head fade-in">
+  <div>
+    <div class="eyebrow">Trip Intelligence</div>
+    <h1 class="page-title">How long will this trip take — and how sure are we?</h1>
+    <p class="page-sub">Point estimate from the selected gradient-boosting model, calibrated P10–P90 quantiles,
+      a departure-time reliability profile and a SHAP explanation of the drivers behind the prediction.</p>
+  </div>
+  <div class="head-chips">
+    <span class="chip">History snapshot <b>{{ card.history_snapshot_as_of }}</b></span>
+    <span class="chip">Quantiles <b>P10 · P50 · P80 · P90</b></span>
+  </div>
+</header>
+
+<div class="grid g-side">
+  <!-- ============================== request ============================== -->
+  <div class="stack">
+    <form class="panel" id="trip-form" novalidate>
+      <div class="panel-head"><div><div class="kicker">Trip request</div><div class="panel-title">Pickup, destination and time</div></div></div>
+      <div class="panel-body">
+        <div class="stack" style="gap:12px">
+          <div class="point-group">
+            <div class="kicker"><span class="pin pick"></span>Pickup</div>
+            <div class="form-grid">
+              <div class="field"><label for="pickup_lat">Latitude</label><input class="input" id="pickup_lat" name="pickup_lat" inputmode="decimal" value="40.7505"><div class="field-error" data-for="pickup_lat"></div></div>
+              <div class="field"><label for="pickup_lon">Longitude</label><input class="input" id="pickup_lon" name="pickup_lon" inputmode="decimal" value="-73.9934"><div class="field-error" data-for="pickup_lon"></div></div>
+            </div>
+          </div>
+          <div class="point-group">
+            <div class="kicker"><span class="pin drop"></span>Drop-off</div>
+            <div class="form-grid">
+              <div class="field"><label for="dropoff_lat">Latitude</label><input class="input" id="dropoff_lat" name="dropoff_lat" inputmode="decimal" value="40.6413"><div class="field-error" data-for="dropoff_lat"></div></div>
+              <div class="field"><label for="dropoff_lon">Longitude</label><input class="input" id="dropoff_lon" name="dropoff_lon" inputmode="decimal" value="-73.7781"><div class="field-error" data-for="dropoff_lon"></div></div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field full"><label for="pickup_datetime">Pickup date & time</label><input class="input" type="datetime-local" id="pickup_datetime" name="pickup_datetime" value="2016-06-15T17:30"><div class="field-error" data-for="pickup_datetime"></div></div>
+            <div class="field"><label for="passenger_count">Passengers</label>
+              <select class="input" id="passenger_count" name="passenger_count">{% for n in range(1, 7) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+              <div class="field-error" data-for="passenger_count"></div></div>
+            <div class="field"><label for="vendor_id">Vendor <span title="Taxi technology vendor recorded by TLC">ⓘ</span></label>
+              <select class="input" id="vendor_id" name="vendor_id"><option value="1">1</option><option value="2" selected>2</option></select>
+              <div class="field-error" data-for="vendor_id"></div></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" type="submit" id="predict-btn" style="flex:1">Predict travel time</button>
+            <button class="btn" type="button" id="swap-btn" title="Swap pickup and drop-off">⇄</button>
+          </div>
+          <div class="field-error" id="form-error"></div>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <div class="kicker" style="margin-bottom:8px">Preset coordinates</div>
+        <div class="btn-row" id="presets"></div>
+        <div class="kicker" style="margin:12px 0 8px">Real holdout trips</div>
+        <div class="btn-row"><button class="btn sm" type="button" id="sample-btn">Load a random June 2016 trip</button></div>
+      </div>
+    </form>
+
+    <div class="panel map-panel">
+      <div class="panel-head">
+        <div><div class="kicker">Pick on map</div><div class="panel-title">Click a zone to set a point</div></div>
+        <div class="seg" id="pick-mode"><button data-value="pickup" class="active">Pickup</button><button data-value="dropoff">Drop-off</button></div>
+      </div>
+      <div class="panel-body flush"><div class="map-wrap short"><div id="pick-map" class="map-canvas"></div></div></div>
+    </div>
+  </div>
+
+  <!-- ============================== results ============================== -->
+  <div class="stack" id="results">
+    <div class="panel" id="result-empty">
+      <div class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.4"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3.5 3.5 0 000-7h-4a3.5 3.5 0 010-7h6"/></svg>
+        <h4>Run a prediction</h4>
+        <div>Enter coordinates or pick zones on the map, then press <b>Predict travel time</b>.</div>
+      </div>
+    </div>
+
+    <div id="result" style="display:none" class="stack">
+      <div class="panel">
+        <div class="eta-hero" id="eta-hero"></div>
+        <div class="panel-body" style="padding-top:16px">
+          <div class="zone-pair" id="zone-pair"></div>
+          <div id="caveats"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="kicker">Travel-time reliability profile</div>
+            <div class="panel-title">Expected trip vs conservative plan</div>
+            <div class="panel-desc">The forecast band is the model's calibrated P10–P90 range for this request. The historical band
+              shows what trips between the same H3 route cells actually took in Jan–Jun 2016 (all times of day).</div>
+          </div>
+        </div>
+        <div class="panel-body"><div id="reliability-profile" class="chart sm"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="kicker">Departure-time profile</div>
+            <div class="panel-title">Same trip, every hour of that day</div>
+            <div class="panel-desc">Re-scores the request for each pickup hour. Wider bands mean less predictable travel time — useful for choosing when to leave.</div>
+          </div>
+        </div>
+        <div class="panel-body"><div id="day-profile" class="chart md"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><div class="kicker">Model explanation · SHAP</div><div class="panel-title">Why this prediction?</div>
+            <div class="panel-desc">Contributions are additive in log-duration space, so each bar multiplies the prediction
+              (red lengthens, blue shortens). They describe how the model uses its inputs — not causal effects in the real world.</div></div>
+        </div>
+        <div class="panel-body grid g-7-5" style="align-items:start">
+          <div id="waterfall" class="chart xl"></div>
+          <div class="table-wrap scroll-y" style="max-height:480px"><table class="data" id="contrib-table"></table></div>
+        </div>
+      </div>
+
+      <div class="panel map-panel">
+        <div class="panel-head"><div><div class="kicker">Route</div><div class="panel-title">Straight-line geometry</div>
+          <div class="panel-desc">The model sees coordinates, not the road path. Distances shown are great-circle and Manhattan-grid approximations.</div></div></div>
+        <div class="panel-body flush"><div class="map-wrap short"><div id="route-map" class="map-canvas"></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/explain.js') }}"></script>
+<script src="{{ url_for('static', filename='js/trip.js') }}"></script>
+{% endblock %}

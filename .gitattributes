@@ -1,0 +1,19 @@
+# Normalise line endings so shell scripts run on macOS/Linux and file hashes match on every OS.
+* text=auto eol=lf
+
+# Binary files: never convert, never diff.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.zip    binary
+*.joblib binary
+*.shp    binary
+*.shx    binary
+*.dbf    binary
+
+# Generated or third-party files: keep them out of diffs and language stats.
+app/static/vendor/** -diff linguist-vendored
+requirements.txt     -diff
+*.ipynb              linguist-documentation

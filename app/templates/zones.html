@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Mobility Zones{% endblock %}
+{% block content %}
+<header class="page-head fade-in">
+  <div>
+    <div class="eyebrow">Mobility Zones</div>
+    <h1 class="page-title">Mobility regimes discovered from zone behaviour</h1>
+    <p class="page-sub">Each H3 hexagon is profiled by how trips leave it: volume, distance, pace, pace variability,
+      temporal mix and peak-hour sensitivity. K-Means groups zones into regimes; names are generated from each
+      cluster's most distinctive characteristics. Model error is overlaid afterwards, not used for clustering.</p>
+  </div>
+  <div class="head-chips" id="zone-chips"></div>
+</header>
+
+<div class="grid g-main">
+  <div class="panel map-panel">
+    <div class="panel-head">
+      <div><div class="kicker">Zone explorer</div><div class="panel-title">H3 grid · clusters · activity · error hotspots</div></div>
+      <div class="btn-row">
+        <select class="input" id="borough-filter" style="width:auto;padding:7px 10px;font-size:12px"><option value="all">All boroughs</option></select>
+        <select class="input" id="layer-select" style="width:auto;padding:7px 10px;font-size:12px"></select>
+      </div>
+    </div>
+    <div class="panel-body flush">
+      <div class="map-wrap tall">
+        <div class="loading" id="map-loading"><div class="spinner"></div>Loading zones</div>
+        <div id="map" class="map-canvas"></div>
+        <div class="overlay bl legend" id="legend"></div>
+        <div class="overlay tr inspector" id="inspector"><div class="kicker">Zone inspector</div><div class="hint" style="margin-top:8px">Hover or click a hexagon.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Clusters</div><div class="panel-title">Select a regime</div>
+      <div class="panel-desc">Filters the map and opens its profile below. Select again to clear.</div></div></div>
+    <div class="panel-body"><div class="cluster-list" id="cluster-list"></div></div>
+  </div>
+</div>
+
+<section class="section" id="profile-section">
+  <div class="section-head">
+    <div><h2 id="profile-title">Cluster profile</h2><p class="muted" id="profile-sub">Select a cluster to inspect its characteristics.</p></div>
+  </div>
+  <div class="stat-row" id="profile-stats"></div>
+  <div class="grid g-3" style="margin-top:20px">
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Signature</div><div class="panel-title">What makes it distinct</div>
+        <div class="panel-desc">Centroid in standard deviations from the average profiled zone.</div></div></div>
+      <div class="panel-body"><div id="centroid-chart" class="chart md"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Daily rhythm</div><div class="panel-title">Share of pickups by hour</div></div></div>
+      <div class="panel-body"><div id="hourly-chart" class="chart md"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Pace</div><div class="panel-title">Median straight-line pace by hour</div></div></div>
+      <div class="panel-body"><div id="speed-chart" class="chart md"></div></div>
+    </div>
+  </div>
+  <div class="grid g-2" style="margin-top:20px">
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Model behaviour · June holdout</div><div class="panel-title">How well does the model serve this regime?</div></div></div>
+      <div class="panel-body"><div id="cluster-error" class="chart md"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Composition</div><div class="panel-title">Busiest zones & borough mix</div></div></div>
+      <div class="panel-body" id="composition"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2>Why these clusters?</h2><p class="muted">Model selection for unsupervised learning — silhouette, bootstrap stability, cluster sizes and geographic coherence.</p></div></div>
+  <div class="grid g-2">
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">K-Means sweep</div><div class="panel-title">Silhouette and stability across k</div><div class="panel-desc" id="k-rule"></div></div></div>
+      <div class="panel-body"><div id="k-chart" class="chart md"></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Density-based alternative</div><div class="panel-title">DBSCAN on the same zone profiles</div><div class="panel-desc" id="db-note"></div></div></div>
+      <div class="panel-body"><div class="table-wrap"><table class="data" id="db-table"></table></div></div>
+    </div>
+  </div>
+  <div class="grid g-2" style="margin-top:20px">
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Spatial resolution</div><div class="panel-title">Choosing the zone grid</div><div class="panel-desc" id="res-rule"></div></div></div>
+      <div class="panel-body"><div class="table-wrap"><table class="data" id="res-table"></table></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">GeoPandas · TLC taxi zones</div><div class="panel-title">Borough summary (spatial join)</div></div></div>
+      <div class="panel-body"><div class="table-wrap"><table class="data" id="borough-table"></table></div></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/mobility_map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/zones.js') }}"></script>
+{% endblock %}

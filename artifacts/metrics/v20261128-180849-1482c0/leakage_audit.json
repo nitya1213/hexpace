@@ -1,0 +1,292 @@
+{
+  "static": {
+    "features": [
+      {
+        "feature": "vendor_id",
+        "sources": "vendor_id",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "passenger_count",
+        "sources": "passenger_count",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "pickup_latitude",
+        "sources": "pickup_latitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "pickup_longitude",
+        "sources": "pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "dropoff_latitude",
+        "sources": "dropoff_latitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "dropoff_longitude",
+        "sources": "dropoff_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "haversine_km",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "log_haversine_km",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "grid_distance_km",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "bearing_sin",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "bearing_cos",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "delta_lat",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "delta_lon",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "center_lat",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "center_lon",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "pickup_airport",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "dropoff_airport",
+        "sources": "dropoff_latitude, dropoff_longitude, pickup_latitude, pickup_longitude",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "pickup_hour",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "pickup_dow",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "minute_of_day",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "hour_of_week",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "is_weekend",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "is_holiday",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "is_peak_morning",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "is_peak_evening",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "is_night",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "time_sin",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "time_cos",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "dow_sin",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "dow_cos",
+        "sources": "pickup_datetime",
+        "available_at_pickup": true,
+        "type": "request-time"
+      },
+      {
+        "feature": "hist_pickup_zone_mean_logdur",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_pickup_zone_mean_logspeed",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_pickup_zone_log_n",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_dropoff_zone_mean_logdur",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_dropoff_zone_mean_logspeed",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_dropoff_zone_log_n",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_route_mean_logdur",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_route_std_logdur",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_route_mean_logspeed",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_route_log_n",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_pickup_zone_hourband_mean_logspeed",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      },
+      {
+        "feature": "hist_pickup_zone_hourband_log_n",
+        "sources": "past completed trips (drop-off before pickup day)",
+        "available_at_pickup": true,
+        "type": "point-in-time historical aggregate"
+      }
+    ],
+    "forbidden_columns": {
+      "dropoff_datetime": "Known only when the trip ends; trip_duration = dropoff - pickup.",
+      "trip_duration": "The target itself.",
+      "store_and_fwd_flag": "Set when the trip record is transmitted after the trip; not reliably known at pickup, so excluded conservatively.",
+      "id": "Arbitrary identifier; may encode ingestion order."
+    },
+    "violations": [],
+    "passed": true
+  },
+  "point_in_time": {
+    "cutoff": "2016-05-01",
+    "queries_checked": 101012,
+    "labels_scrambled": 476502,
+    "max_abs_feature_change": 0.0,
+    "nan_pattern_mismatches": 0,
+    "passed": true
+  },
+  "target_proxy": {
+    "threshold": 0.98,
+    "top_abs_correlations": {
+      "log_haversine_km": 0.7878951664502679,
+      "hist_route_mean_logdur": 0.7368965785537449,
+      "grid_distance_km": 0.6746863555335284,
+      "haversine_km": 0.6679825642710611,
+      "hist_route_log_n": -0.46859623462693767,
+      "hist_route_mean_logspeed": 0.36479290953563714,
+      "hist_pickup_zone_mean_logdur": 0.35780428485244337,
+      "hist_dropoff_zone_mean_logdur": 0.35524176127632895,
+      "pickup_airport": 0.3134390230780972,
+      "center_lon": 0.26184935687409955
+    },
+    "suspicious": {},
+    "passed": true
+  },
+  "passed": true
+}

@@ -1,0 +1,553 @@
+{
+  "profiles": [
+    {
+      "cluster": 0,
+      "name": "Typical mixed-use",
+      "zones": 236,
+      "trips": 1093714,
+      "trip_share": 0.786601832959468,
+      "median_duration_s": 628.6426460665219,
+      "median_distance_km": 1.9699545531791198,
+      "median_speed_kmh": 12.261533432576462,
+      "speed_variability": 0.5049187420776435,
+      "peak_share": 0.2830292014182867,
+      "night_share": 0.08609380514467219,
+      "weekend_share": 0.2637983970215248,
+      "peak_slowdown": 0.8767672551663179,
+      "borough_mix": {
+        "Manhattan": 1.0
+      },
+      "centroid_z": {
+        "log_trips": 0.3627386045284991,
+        "log_median_distance_km": -0.35514830711778317,
+        "median_speed_kmh": -0.3803083172078598,
+        "speed_variability": 0.250042496352414,
+        "peak_share": 0.35121460221842976,
+        "night_share": -0.41585232139218814,
+        "weekend_share": -0.4071427584498669,
+        "peak_slowdown": -0.38406026400977566
+      },
+      "centroid_raw": {
+        "log_trips": 8.16561378750695,
+        "log_median_distance_km": 0.7085247413072242,
+        "median_speed_kmh": 12.556809897756166,
+        "speed_variability": 0.49664504215635713,
+        "peak_share": 0.2914572563598277,
+        "night_share": 0.07826565613110163,
+        "weekend_share": 0.26839104472631753,
+        "peak_slowdown": 0.879771532235223
+      },
+      "hourly_trip_share": [
+        0.0289,
+        0.0191,
+        0.0127,
+        0.0089,
+        0.0074,
+        0.009,
+        0.0229,
+        0.04,
+        0.0492,
+        0.0497,
+        0.0484,
+        0.0508,
+        0.0536,
+        0.0527,
+        0.0542,
+        0.0523,
+        0.0462,
+        0.0552,
+        0.0661,
+        0.065,
+        0.0585,
+        0.0562,
+        0.0516,
+        0.0411
+      ],
+      "hourly_median_speed_kmh": [
+        16.02,
+        17.59,
+        18.7,
+        19.62,
+        21.72,
+        22.44,
+        18.45,
+        13.9,
+        11.0,
+        10.52,
+        10.68,
+        10.44,
+        10.33,
+        10.57,
+        10.44,
+        10.47,
+        11.04,
+        11.1,
+        11.1,
+        11.92,
+        13.4,
+        14.03,
+        14.21,
+        14.92
+      ],
+      "model_error": {
+        "test_trips": 174623.0,
+        "rmsle": 0.3145425343679914,
+        "bias_log": -0.01786236326702396,
+        "mae_s": 171.82360995889852,
+        "uncertainty_ratio": 1.5305790337170844,
+        "coverage_90": 0.9033059791665473
+      },
+      "top_zones": [
+        {
+          "taxi_zone": "Upper East Side South",
+          "borough": "Manhattan",
+          "trips": 61978,
+          "cells": 9
+        },
+        {
+          "taxi_zone": "Murray Hill",
+          "borough": "Manhattan",
+          "trips": 52284,
+          "cells": 7
+        },
+        {
+          "taxi_zone": "Upper East Side North",
+          "borough": "Manhattan",
+          "trips": 51973,
+          "cells": 9
+        },
+        {
+          "taxi_zone": "Times Sq/Theatre District",
+          "borough": "Manhattan",
+          "trips": 51359,
+          "cells": 5
+        },
+        {
+          "taxi_zone": "Penn Station/Madison Sq West",
+          "borough": "Manhattan",
+          "trips": 51130,
+          "cells": 4
+        }
+      ]
+    },
+    {
+      "cluster": 1,
+      "name": "Fast-flow \u00b7 Peak-sensitive",
+      "zones": 74,
+      "trips": 120598,
+      "trip_share": 0.08673438197851167,
+      "median_duration_s": 1409.1591485762617,
+      "median_distance_km": 9.118454457620045,
+      "median_speed_kmh": 19.54741509120893,
+      "speed_variability": 0.42896206378304685,
+      "peak_share": 0.27313056601270336,
+      "night_share": 0.08413074843695584,
+      "weekend_share": 0.26431615781356244,
+      "peak_slowdown": 1.023290012669982,
+      "borough_mix": {
+        "Queens": 0.5579777442411981,
+        "Manhattan": 0.41522247466790496,
+        "Brooklyn": 0.02679978109089703
+      },
+      "centroid_z": {
+        "log_trips": -0.9586882837156826,
+        "log_median_distance_km": 1.0774755489986447,
+        "median_speed_kmh": 1.300529513072257,
+        "speed_variability": -0.6432224274338532,
+        "peak_share": 0.2047732661970259,
+        "night_share": -0.08142376517705678,
+        "weekend_share": -0.025791693692897435,
+        "peak_slowdown": 1.2992612701459243
+      },
+      "centroid_raw": {
+        "log_trips": 6.794845869982793,
+        "log_median_distance_km": 1.3343753839340629,
+        "median_speed_kmh": 17.1501045068177,
+        "speed_variability": 0.4517388947629818,
+        "peak_share": 0.2807759377044529,
+        "night_share": 0.1126103427843301,
+        "weekend_share": 0.29674698967118696,
+        "peak_slowdown": 1.0131492186853317
+      },
+      "hourly_trip_share": [
+        0.0345,
+        0.0173,
+        0.0083,
+        0.0057,
+        0.0062,
+        0.0121,
+        0.0246,
+        0.04,
+        0.0464,
+        0.0446,
+        0.0447,
+        0.0468,
+        0.0466,
+        0.0495,
+        0.055,
+        0.0545,
+        0.0537,
+        0.0612,
+        0.0619,
+        0.0596,
+        0.0594,
+        0.0586,
+        0.0549,
+        0.0539
+      ],
+      "hourly_median_speed_kmh": [
+        27.62,
+        25.7,
+        22.21,
+        22.98,
+        25.53,
+        28.61,
+        22.31,
+        16.43,
+        14.44,
+        15.4,
+        17.14,
+        16.99,
+        17.2,
+        17.84,
+        17.27,
+        17.09,
+        16.97,
+        16.79,
+        17.58,
+        20.78,
+        23.66,
+        24.43,
+        25.05,
+        26.31
+      ],
+      "model_error": {
+        "test_trips": 20550.0,
+        "rmsle": 0.27971831424128335,
+        "bias_log": -0.06763780532705414,
+        "mae_s": 311.1594323168925,
+        "uncertainty_ratio": 1.4517855592006903,
+        "coverage_90": 0.8851581508515816
+      },
+      "top_zones": [
+        {
+          "taxi_zone": "LaGuardia Airport",
+          "borough": "Queens",
+          "trips": 35638,
+          "cells": 5
+        },
+        {
+          "taxi_zone": "JFK Airport",
+          "borough": "Queens",
+          "trips": 29301,
+          "cells": 9
+        },
+        {
+          "taxi_zone": "Financial District North",
+          "borough": "Manhattan",
+          "trips": 10829,
+          "cells": 3
+        },
+        {
+          "taxi_zone": "Manhattan Valley",
+          "borough": "Manhattan",
+          "trips": 9671,
+          "cells": 5
+        },
+        {
+          "taxi_zone": "Morningside Heights",
+          "borough": "Manhattan",
+          "trips": 5590,
+          "cells": 7
+        }
+      ]
+    },
+    {
+      "cluster": 2,
+      "name": "Nightlife \u00b7 Off-peak",
+      "zones": 60,
+      "trips": 176117,
+      "trip_share": 0.12666378506202042,
+      "median_duration_s": 680.0491037208219,
+      "median_distance_km": 2.3561038372954344,
+      "median_speed_kmh": 13.061903999189639,
+      "speed_variability": 0.48131769369397576,
+      "peak_share": 0.15202961667527837,
+      "night_share": 0.2956727629927832,
+      "weekend_share": 0.4084841327072344,
+      "peak_slowdown": 0.891381827772414,
+      "borough_mix": {
+        "Manhattan": 0.9787527609486876,
+        "Brooklyn": 0.02124723905131248
+      },
+      "centroid_z": {
+        "log_trips": -0.24438962789609117,
+        "log_median_distance_km": 0.06803016423161726,
+        "median_speed_kmh": -0.1081070184382032,
+        "speed_variability": -0.1901928251510737,
+        "peak_share": -1.6339977970354875,
+        "night_share": 1.7361084411943104,
+        "weekend_share": 1.6332379387907205,
+        "peak_slowdown": -0.09178519474152225
+      },
+      "centroid_raw": {
+        "log_trips": 7.535815869639099,
+        "log_median_distance_km": 0.893392888734152,
+        "median_speed_kmh": 13.300665572404943,
+        "speed_variability": 0.47451356502255243,
+        "peak_share": 0.14665738761284333,
+        "night_share": 0.2992647804807938,
+        "weekend_share": 0.42010668961221803,
+        "peak_slowdown": 0.9029298960742488
+      },
+      "hourly_trip_share": [
+        0.0761,
+        0.0704,
+        0.0606,
+        0.0481,
+        0.0285,
+        0.0119,
+        0.0155,
+        0.0208,
+        0.0244,
+        0.0298,
+        0.0273,
+        0.0281,
+        0.0292,
+        0.0301,
+        0.0316,
+        0.0306,
+        0.0269,
+        0.033,
+        0.0436,
+        0.0506,
+        0.0561,
+        0.0695,
+        0.077,
+        0.0803
+      ],
+      "hourly_median_speed_kmh": [
+        14.32,
+        15.26,
+        16.15,
+        17.32,
+        19.04,
+        21.82,
+        19.8,
+        15.35,
+        11.9,
+        10.93,
+        11.01,
+        10.75,
+        10.52,
+        10.51,
+        10.64,
+        10.7,
+        10.96,
+        10.98,
+        10.72,
+        11.18,
+        11.92,
+        12.8,
+        13.41,
+        13.78
+      ],
+      "model_error": {
+        "test_trips": 27622.0,
+        "rmsle": 0.29449238860580973,
+        "bias_log": -0.011285862551579073,
+        "mae_s": 164.68546856071686,
+        "uncertainty_ratio": 1.489363186429154,
+        "coverage_90": 0.9065961914416045
+      },
+      "top_zones": [
+        {
+          "taxi_zone": "East Village",
+          "borough": "Manhattan",
+          "trips": 43017,
+          "cells": 9
+        },
+        {
+          "taxi_zone": "Lower East Side",
+          "borough": "Manhattan",
+          "trips": 18993,
+          "cells": 6
+        },
+        {
+          "taxi_zone": "West Village",
+          "borough": "Manhattan",
+          "trips": 18861,
+          "cells": 4
+        },
+        {
+          "taxi_zone": "Greenwich Village South",
+          "borough": "Manhattan",
+          "trips": 15384,
+          "cells": 3
+        },
+        {
+          "taxi_zone": "East Chelsea",
+          "borough": "Manhattan",
+          "trips": 11977,
+          "cells": 2
+        }
+      ]
+    }
+  ],
+  "sweep": [
+    {
+      "k": 3,
+      "silhouette": 0.3205,
+      "inertia": 1633.4943,
+      "stability_ari_mean": 0.8807,
+      "stability_ari_min": 0.6198,
+      "smallest_cluster_share": 0.1622,
+      "geo_coherence_lift": 1.8261
+    },
+    {
+      "k": 4,
+      "silhouette": 0.2758,
+      "inertia": 1346.1784,
+      "stability_ari_mean": 0.7017,
+      "stability_ari_min": 0.4593,
+      "smallest_cluster_share": 0.0378,
+      "geo_coherence_lift": 2.0846
+    },
+    {
+      "k": 5,
+      "silhouette": 0.2453,
+      "inertia": 1168.6928,
+      "stability_ari_mean": 0.7774,
+      "stability_ari_min": 0.3581,
+      "smallest_cluster_share": 0.0378,
+      "geo_coherence_lift": 2.4111
+    },
+    {
+      "k": 6,
+      "silhouette": 0.2046,
+      "inertia": 1062.9217,
+      "stability_ari_mean": 0.6641,
+      "stability_ari_min": 0.5249,
+      "smallest_cluster_share": 0.0378,
+      "geo_coherence_lift": 2.9776
+    },
+    {
+      "k": 7,
+      "silhouette": 0.2149,
+      "inertia": 980.7788,
+      "stability_ari_mean": 0.6578,
+      "stability_ari_min": 0.4884,
+      "smallest_cluster_share": 0.0378,
+      "geo_coherence_lift": 3.3757
+    },
+    {
+      "k": 8,
+      "silhouette": 0.1992,
+      "inertia": 923.8797,
+      "stability_ari_mean": 0.5298,
+      "stability_ari_min": 0.4531,
+      "smallest_cluster_share": 0.0351,
+      "geo_coherence_lift": 3.5859
+    },
+    {
+      "k": 9,
+      "silhouette": 0.1922,
+      "inertia": 871.421,
+      "stability_ari_mean": 0.5921,
+      "stability_ari_min": 0.448,
+      "smallest_cluster_share": 0.0351,
+      "geo_coherence_lift": 4.0024
+    },
+    {
+      "k": 10,
+      "silhouette": 0.1981,
+      "inertia": 829.4713,
+      "stability_ari_mean": 0.5224,
+      "stability_ari_min": 0.3341,
+      "smallest_cluster_share": 0.0351,
+      "geo_coherence_lift": 4.0614
+    }
+  ],
+  "choice": {
+    "k": 3,
+    "rule": "highest silhouette among solutions with mean bootstrap ARI >= 0.8 and no cluster below 3% of zones",
+    "fallback_used": false
+  },
+  "coherence": {
+    "neighbour_agreement": 0.864,
+    "random_baseline": 0.47313367421475533,
+    "lift": 1.826122398567282,
+    "neighbour_pairs": 1750
+  },
+  "dbscan": {
+    "sweep": [
+      {
+        "eps_quantile": 0.5,
+        "eps": 1.2525,
+        "n_clusters": 2,
+        "noise_share": 0.2946,
+        "silhouette_non_noise": 0.2773,
+        "largest_cluster_share": 0.9502
+      },
+      {
+        "eps_quantile": 0.6,
+        "eps": 1.3462,
+        "n_clusters": 1,
+        "noise_share": 0.2432,
+        "silhouette_non_noise": null,
+        "largest_cluster_share": 1.0
+      },
+      {
+        "eps_quantile": 0.7,
+        "eps": 1.5219,
+        "n_clusters": 1,
+        "noise_share": 0.1514,
+        "silhouette_non_noise": null,
+        "largest_cluster_share": 1.0
+      },
+      {
+        "eps_quantile": 0.8,
+        "eps": 1.7435,
+        "n_clusters": 1,
+        "noise_share": 0.1054,
+        "silhouette_non_noise": null,
+        "largest_cluster_share": 1.0
+      },
+      {
+        "eps_quantile": 0.9,
+        "eps": 2.0931,
+        "n_clusters": 2,
+        "noise_share": 0.0324,
+        "silhouette_non_noise": 0.5385,
+        "largest_cluster_share": 0.9721
+      },
+      {
+        "eps_quantile": 0.95,
+        "eps": 2.4182,
+        "n_clusters": 2,
+        "noise_share": 0.0162,
+        "silhouette_non_noise": 0.516,
+        "largest_cluster_share": 0.9643
+      }
+    ],
+    "best": {
+      "eps_quantile": 0.9,
+      "eps": 2.0931441452156547,
+      "n_clusters": 2,
+      "noise_share": 0.032432432432432434,
+      "silhouette_non_noise": 0.538530534588956,
+      "largest_cluster_share": 0.9720670391061452,
+      "role": "segmentation"
+    }
+  },
+  "features": [
+    "log_trips",
+    "log_median_distance_km",
+    "median_speed_kmh",
+    "speed_variability",
+    "peak_share",
+    "night_share",
+    "weekend_share",
+    "peak_slowdown"
+  ]
+}

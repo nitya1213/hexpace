@@ -1,0 +1,9 @@
+{
+  "summary": "visualizations/v20261128-180849-1482c0/shap_summary.png",
+  "waterfall": "visualizations/v20261128-180849-1482c0/shap_waterfall_example.png",
+  "bar": "visualizations/v20261128-180849-1482c0/shap_importance_bar.png",
+  "model_comparison": "visualizations/v20261128-180849-1482c0/model_comparison.png",
+  "reliability_by_hour": "visualizations/v20261128-180849-1482c0/reliability_by_hour.png",
+  "cluster_map": "visualizations/v20261128-180849-1482c0/cluster_map.png",
+  "residuals": "visualizations/v20261128-180849-1482c0/residuals.png"
+}

@@ -1,0 +1,190 @@
+{
+  "version": "v20261128-180849-1482c0",
+  "created_utc": "2026-11-28T18:53:57.448334+00:00",
+  "data": {
+    "source": "Kaggle NYC Taxi Trip Duration (train.csv)",
+    "fingerprint": "2ad04b618e6a9007",
+    "sample_fraction": 1.0
+  },
+  "config_fingerprint": "1482c00fce8c",
+  "environment": {
+    "python": "3.11.18",
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "git_commit": null,
+    "libraries": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "sklearn": "1.6.1",
+      "xgboost": "3.0.5",
+      "lightgbm": "4.7.0",
+      "shap": "0.51.0"
+    }
+  },
+  "h3": {
+    "cell_resolution": 9,
+    "route_resolution": 8,
+    "zone_resolution": 9
+  },
+  "features": [
+    "vendor_id",
+    "passenger_count",
+    "pickup_latitude",
+    "pickup_longitude",
+    "dropoff_latitude",
+    "dropoff_longitude",
+    "haversine_km",
+    "log_haversine_km",
+    "grid_distance_km",
+    "bearing_sin",
+    "bearing_cos",
+    "delta_lat",
+    "delta_lon",
+    "center_lat",
+    "center_lon",
+    "pickup_airport",
+    "dropoff_airport",
+    "pickup_hour",
+    "pickup_dow",
+    "minute_of_day",
+    "hour_of_week",
+    "is_weekend",
+    "is_holiday",
+    "is_peak_morning",
+    "is_peak_evening",
+    "is_night",
+    "time_sin",
+    "time_cos",
+    "dow_sin",
+    "dow_cos",
+    "hist_pickup_zone_mean_logdur",
+    "hist_pickup_zone_mean_logspeed",
+    "hist_pickup_zone_log_n",
+    "hist_dropoff_zone_mean_logdur",
+    "hist_dropoff_zone_mean_logspeed",
+    "hist_dropoff_zone_log_n",
+    "hist_route_mean_logdur",
+    "hist_route_std_logdur",
+    "hist_route_mean_logspeed",
+    "hist_route_log_n",
+    "hist_pickup_zone_hourband_mean_logspeed",
+    "hist_pickup_zone_hourband_log_n"
+  ],
+  "point_model": {
+    "name": "LightGBM",
+    "family": "lightgbm",
+    "target_transform": "log1p",
+    "params": {
+      "n_estimators": 1815,
+      "learning_rate": 0.05,
+      "num_leaves": 255,
+      "min_child_samples": 200,
+      "subsample": 1.0,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.9,
+      "reg_lambda": 5.0
+    },
+    "n_estimators": 1815
+  },
+  "quantile_models": {
+    "alphas": [
+      0.1,
+      0.5,
+      0.8,
+      0.9
+    ],
+    "offsets_log": {
+      "0.1": -0.04066685388466951,
+      "0.5": 0.019352633074867676,
+      "0.8": 0.04739400028097496,
+      "0.9": 0.06852059386413689
+    },
+    "trees": {
+      "0.1": 393,
+      "0.5": 3000,
+      "0.8": 287,
+      "0.9": 224
+    }
+  },
+  "splits": {
+    "fit": {
+      "rows": 650411,
+      "start": "2016-01-29",
+      "end": "2016-04-16"
+    },
+    "early_stop": {
+      "rows": 111505,
+      "start": "2016-04-17",
+      "end": "2016-04-30"
+    },
+    "train": {
+      "rows": 761916,
+      "start": "2016-01-29",
+      "end": "2016-04-30"
+    },
+    "val": {
+      "rows": 245226,
+      "start": "2016-05-01",
+      "end": "2016-05-31"
+    },
+    "test": {
+      "rows": 231167,
+      "start": "2016-06-01",
+      "end": "2016-06-30"
+    },
+    "test_input_valid": {
+      "rows": 231969,
+      "start": "2016-06-01",
+      "end": "2016-06-30"
+    }
+  },
+  "metrics": {
+    "validation": {
+      "n": 245226,
+      "mae_s": 182.9144481456676,
+      "rmse_s": 327.74693139480814,
+      "medae_s": 106.55743708306902,
+      "rmsle": 0.30736005269609945,
+      "mape_pct": 22.266119131227253,
+      "median_ape_pct": 16.970048232932093,
+      "bias_s": -65.94295030367579,
+      "within_20pct": 0.5691973934248408
+    },
+    "test": {
+      "n": 231167,
+      "mae_s": 184.8688242316773,
+      "rmse_s": 324.68697620885985,
+      "medae_s": 108.8683167220729,
+      "rmsle": 0.3103299978960243,
+      "mape_pct": 22.530107680754234,
+      "median_ape_pct": 17.083962533351173,
+      "bias_s": -68.23298178361371,
+      "within_20pct": 0.5665298247587243
+    },
+    "test_input_valid": {
+      "n": 231969,
+      "mae_s": 306.2828750731012,
+      "rmse_s": 3203.7913083171356,
+      "medae_s": 109.1716367809214,
+      "rmsle": 0.36801575208243176,
+      "mape_pct": 24.03196287266032,
+      "median_ape_pct": 17.148377762478077,
+      "bias_s": -189.39895350767625,
+      "within_20pct": 0.5645711280386604
+    },
+    "test_baseline": {
+      "n": 231167,
+      "mae_s": 481.3883592323782,
+      "rmse_s": 759.4183099164816,
+      "medae_s": 311.29979958979266,
+      "rmsle": 0.7433293095260802,
+      "mape_pct": 68.39837038948258,
+      "median_ape_pct": 46.206046935528256,
+      "bias_s": -253.1144247588382,
+      "within_20pct": 0.21348635402111893
+    }
+  },
+  "history_snapshot_as_of": "2016-07-02",
+  "leakage_audit_passed": true,
+  "shap_additivity_max_error": 1.0800249583553523e-12,
+  "pipeline_minutes": 45.13532395208313
+}

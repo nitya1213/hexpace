@@ -1,0 +1,174 @@
+{
+  "n_raw": 1458644,
+  "n_clean": 1439727,
+  "n_input_valid": 1444615,
+  "removed_pct": 1.296889439781057,
+  "rules": [
+    {
+      "rule": "missing_values",
+      "description": "Any required field is null",
+      "rationale": "Model inputs must be complete; imputation of coordinates would invent trips.",
+      "uses_target": false,
+      "flagged": 0,
+      "flagged_pct": 0.0,
+      "removed_incrementally": 0
+    },
+    {
+      "rule": "duplicate_records",
+      "description": "Identical record (all fields except id) seen before",
+      "rationale": "Duplicates over-weight single trips and can leak across splits.",
+      "uses_target": false,
+      "flagged": 7,
+      "flagged_pct": 0.0004798977680640375,
+      "removed_incrementally": 7
+    },
+    {
+      "rule": "invalid_coordinates",
+      "description": "Pickup or drop-off outside the NYC bounding box",
+      "rationale": "Points in the ocean, other states or (0, 0) are GPS errors; the product only serves NYC.",
+      "uses_target": false,
+      "flagged": 894,
+      "flagged_pct": 0.06128980066417851,
+      "removed_incrementally": 894
+    },
+    {
+      "rule": "invalid_passenger_count",
+      "description": "Passenger count outside [1, 6]",
+      "rationale": "Zero passengers or >6 is not a legal yellow-cab trip; likely test/void records.",
+      "uses_target": false,
+      "flagged": 65,
+      "flagged_pct": 0.004456193560594635,
+      "removed_incrementally": 64
+    },
+    {
+      "rule": "degenerate_distance",
+      "description": "Straight-line distance < 0.1 km",
+      "rationale": "Pickup == drop-off records are cancellations or round trips whose duration is not explained by the requested route.",
+      "uses_target": false,
+      "flagged": 13318,
+      "flagged_pct": 0.913039782153836,
+      "removed_incrementally": 13064
+    },
+    {
+      "rule": "invalid_timestamps",
+      "description": "Drop-off not after pickup, or duration inconsistent with timestamps",
+      "rationale": "Timestamps and the target must agree; disagreements indicate corrupt rows.",
+      "uses_target": true,
+      "flagged": 0,
+      "flagged_pct": 0.0,
+      "removed_incrementally": 0
+    },
+    {
+      "rule": "too_short_duration",
+      "description": "Duration < 60 s",
+      "rationale": "Sub-minute trips are dominated by meter mis-starts and cancellations.",
+      "uses_target": true,
+      "flagged": 8595,
+      "flagged_pct": 0.5892459023586291,
+      "removed_incrementally": 2818
+    },
+    {
+      "rule": "extreme_duration",
+      "description": "Duration > 4 h",
+      "rationale": "The tail above 4h is almost entirely ~24h 'meter left running' records, not genuine journeys.",
+      "uses_target": true,
+      "flagged": 2077,
+      "flagged_pct": 0.14239252346700088,
+      "removed_incrementally": 2049
+    },
+    {
+      "rule": "implausible_speed",
+      "description": "Implied straight-line speed > 120 km/h",
+      "rationale": "Straight-line distance under-estimates road distance, so implied speed is a lower bound; exceeding highway speeds means coordinates or duration are wrong.",
+      "uses_target": true,
+      "flagged": 136,
+      "flagged_pct": 0.009323728065244159,
+      "removed_incrementally": 21
+    }
+  ],
+  "waterfall": [
+    {
+      "step": "raw records",
+      "remaining": 1458644
+    },
+    {
+      "step": "missing_values",
+      "remaining": 1458644
+    },
+    {
+      "step": "duplicate_records",
+      "remaining": 1458637
+    },
+    {
+      "step": "invalid_coordinates",
+      "remaining": 1457743
+    },
+    {
+      "step": "invalid_passenger_count",
+      "remaining": 1457679
+    },
+    {
+      "step": "degenerate_distance",
+      "remaining": 1444615
+    },
+    {
+      "step": "invalid_timestamps",
+      "remaining": 1444615
+    },
+    {
+      "step": "too_short_duration",
+      "remaining": 1441797
+    },
+    {
+      "step": "extreme_duration",
+      "remaining": 1439748
+    },
+    {
+      "step": "implausible_speed",
+      "remaining": 1439727
+    }
+  ],
+  "missing_by_column": {
+    "id": 0,
+    "vendor_id": 0,
+    "pickup_datetime": 0,
+    "dropoff_datetime": 0,
+    "passenger_count": 0,
+    "pickup_longitude": 0,
+    "pickup_latitude": 0,
+    "dropoff_longitude": 0,
+    "dropoff_latitude": 0,
+    "store_and_fwd_flag": 0,
+    "trip_duration": 0
+  },
+  "target_summary_raw": {
+    "mean": 959.4922729603659,
+    "std": 5237.43172449762,
+    "min": 1.0,
+    "max": 3526282.0,
+    "skew": 343.1639435917364,
+    "log1p_skew": -0.29016092372599134,
+    "p1": 87.0,
+    "p5": 180.0,
+    "p25": 397.0,
+    "p50": 662.0,
+    "p75": 1075.0,
+    "p95": 2104.0,
+    "p99": 3440.0
+  },
+  "target_summary_clean": {
+    "mean": 841.7961071786526,
+    "std": 657.6346174203985,
+    "min": 60.0,
+    "max": 14243.0,
+    "skew": 2.406687456008332,
+    "log1p_skew": -0.12315389754394283,
+    "p1": 112.0,
+    "p5": 190.0,
+    "p25": 402.0,
+    "p50": 666.0,
+    "p75": 1076.0,
+    "p95": 2086.0,
+    "p99": 3311.0
+  }
+}

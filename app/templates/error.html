@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<div class="setup fade-in">
+  <div class="eyebrow">Error {{ code }}</div>
+  <h1 class="page-title">{{ message }}</h1>
+  <p class="page-sub"><a href="{{ url_for('pages.overview') }}">Return to the Mobility Overview</a></p>
+</div>
+{% endblock %}

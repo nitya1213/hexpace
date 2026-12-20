@@ -1,0 +1,126 @@
+{
+  "label": "SIMULATION \u2014 historical replay on the June holdout; not an operational result.",
+  "assumptions": [
+    "A quote is 'on time' if the actual recorded duration is <= the quoted duration.",
+    "Uniform buffers are fitted on May and applied unchanged to June.",
+    "Riders and drivers do not change behaviour in response to quotes.",
+    "Pickup wait time, routing choices and cancellations are out of scope."
+  ],
+  "uniform_buffers": {
+    "0.8": 1.2649563072933403,
+    "0.9": 1.4653436549950274
+  },
+  "policies": [
+    {
+      "policy": "Point ETA (no buffer)",
+      "on_time_rate": 0.49276929665566455,
+      "mean_quoted_min": 13.786354042750288,
+      "mean_buffer_over_point_min": 0.0,
+      "mean_slack_when_early_min": 1.9724551840595905,
+      "mean_lateness_when_late_min": 4.1582295844624095,
+      "p95_lateness_min": 9.928830738221768
+    },
+    {
+      "policy": "Uniform buffer x1.26 (targets 80%)",
+      "on_time_rate": 0.8012562346701735,
+      "mean_quoted_min": 17.43913550095602,
+      "mean_buffer_over_point_min": 3.6527814582057303,
+      "mean_slack_when_early_min": 4.187788991304539,
+      "mean_lateness_when_late_min": 4.22618008784563,
+      "p95_lateness_min": 5.064365184277569
+    },
+    {
+      "policy": "Quantile P80 (calibrated)",
+      "on_time_rate": 0.8058892488979829,
+      "mean_quoted_min": 17.463436535559463,
+      "mean_buffer_over_point_min": 3.67708249280918,
+      "mean_slack_when_early_min": 4.206187520159199,
+      "mean_lateness_when_late_min": 4.378197326893884,
+      "p95_lateness_min": 5.151426916348979
+    },
+    {
+      "policy": "Uniform buffer x1.47 (targets 90%)",
+      "on_time_rate": 0.8996310026950214,
+      "mean_quoted_min": 20.20174642205918,
+      "mean_buffer_over_point_min": 6.415392379308892,
+      "mean_slack_when_early_min": 6.383373139977796,
+      "mean_lateness_when_late_min": 4.6279665506132215,
+      "p95_lateness_min": 2.397698322372652
+    },
+    {
+      "policy": "Quantile P90 (calibrated)",
+      "on_time_rate": 0.9026288354306626,
+      "mean_quoted_min": 20.022738353010816,
+      "mean_buffer_over_point_min": 6.236384310260524,
+      "mean_slack_when_early_min": 6.178558457101274,
+      "mean_lateness_when_late_min": 4.9067614594778455,
+      "p95_lateness_min": 2.4420554461538586
+    }
+  ],
+  "by_distance": [
+    {
+      "distance_band": "0-1 km",
+      "n": 35279,
+      "on_time_uniform_90": 0.8309192437427365,
+      "on_time_p90": 0.9069984976898439,
+      "buffer_uniform_90_min": 2.364722431311287,
+      "buffer_p90_min": 4.085260439603192
+    },
+    {
+      "distance_band": "1-2 km",
+      "n": 71482,
+      "on_time_uniform_90": 0.893091967208528,
+      "on_time_p90": 0.9054727064156012,
+      "buffer_uniform_90_min": 4.056303051529572,
+      "buffer_p90_min": 4.592372256738595
+    },
+    {
+      "distance_band": "2-3 km",
+      "n": 43089,
+      "on_time_uniform_90": 0.9191440971013484,
+      "on_time_p90": 0.909675323168326,
+      "buffer_uniform_90_min": 5.869752226271623,
+      "buffer_p90_min": 5.578453967285915
+    },
+    {
+      "distance_band": "3-5 km",
+      "n": 37882,
+      "on_time_uniform_90": 0.9289372261232247,
+      "on_time_p90": 0.903199408690143,
+      "buffer_uniform_90_min": 7.798283629839127,
+      "buffer_p90_min": 6.79637826403868
+    },
+    {
+      "distance_band": "5-8 km",
+      "n": 20493,
+      "on_time_uniform_90": 0.9311472210022934,
+      "on_time_p90": 0.9019665251549309,
+      "buffer_uniform_90_min": 10.110959021478305,
+      "buffer_p90_min": 8.578498629623317
+    },
+    {
+      "distance_band": "8-12 km",
+      "n": 12192,
+      "on_time_uniform_90": 0.9046916010498688,
+      "on_time_p90": 0.8828740157480315,
+      "buffer_uniform_90_min": 12.816531168006678,
+      "buffer_p90_min": 11.733871911424842
+    },
+    {
+      "distance_band": "12-20 km",
+      "n": 6814,
+      "on_time_uniform_90": 0.9072497798649839,
+      "on_time_p90": 0.8715879072497799,
+      "buffer_uniform_90_min": 16.361573516266454,
+      "buffer_p90_min": 14.179125234797601
+    },
+    {
+      "distance_band": "20+ km",
+      "n": 3936,
+      "on_time_uniform_90": 0.945630081300813,
+      "on_time_p90": 0.8475609756097561,
+      "buffer_uniform_90_min": 21.941612157854433,
+      "buffer_p90_min": 14.213641422631065
+    }
+  ]
+}

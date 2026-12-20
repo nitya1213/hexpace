@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Setup required{% endblock %}
+{% block content %}
+<div class="setup fade-in">
+  <div class="eyebrow">Setup required</div>
+  <h1 class="page-title">No trained models are published yet</h1>
+  <p class="page-sub">This application only displays results computed from the real NYC Taxi Trip Duration dataset and the
+    models trained on it. Nothing is simulated or placeholder. Run the pipeline once to generate versioned artifacts.</p>
+
+  <div class="steps">
+    <div class="step">
+      <h4>Get the dataset from Kaggle</h4>
+      <p>Download the competition files from
+        <a href="https://www.kaggle.com/competitions/nyc-taxi-trip-duration/data" target="_blank" rel="noopener">kaggle.com/competitions/nyc-taxi-trip-duration</a>
+        (requires a Kaggle account). Place <code>nyc-taxi-trip-duration.zip</code> in the project root, or put
+        <code>train.csv</code> and <code>test.csv</code> in <code>data/raw/</code>.</p>
+      <pre class="cmd">python run.py setup-data</pre>
+    </div>
+    <div class="step">
+      <h4>Train, evaluate and publish artifacts</h4>
+      <p>Runs data quality checks, feature engineering, model selection, calibration, clustering and SHAP.
+        Writes a new version under <code>artifacts/</code> and updates <code>artifacts/LATEST</code>.</p>
+      <pre class="cmd">python run.py pipeline</pre>
+    </div>
+    <div class="step">
+      <h4>Restart the application</h4>
+      <pre class="cmd">python run.py serve</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Reliability Analytics{% endblock %}
+{% block content %}
+<header class="page-head fade-in">
+  <div>
+    <div class="eyebrow">Reliability Analytics</div>
+    <h1 class="page-title">Travel-time reliability, not just averages</h1>
+    <p class="page-sub">LightGBM quantile models (P10, P50, P80, P90) re-centred with split-conformal calibration on May,
+      then evaluated once on the June holdout. Where is the forecast spread wide, where is the model wrong, and how
+      could conservative quotes be planned?</p>
+  </div>
+  <div class="head-chips"><span class="chip accent">Holdout · June 2016</span><span class="chip">Calibration · May 2016</span></div>
+</header>
+
+<div class="defs fade-in">
+  <div class="def"><div class="kicker accent">Prediction uncertainty</div><h4>Forecast spread before the trip</h4>
+    <p>P90 ÷ P50 and the P10–P90 width. Known at request time; reflects how variable similar historical trips were.</p></div>
+  <div class="def"><div class="kicker" style="color:var(--rose)">Observed prediction error</div><h4>What actually went wrong</h4>
+    <p>RMSLE and bias of the point prediction against recorded durations. Only known after the trip.</p></div>
+  <div class="def"><div class="kicker" style="color:var(--amber)">Traffic congestion</div><h4>Not measured here</h4>
+    <p>The dataset has no traffic feed. Wide intervals correlate with busy, variable areas, but also with sparse data and unmodelled events (weather, incidents).</p></div>
+</div>
+
+<section class="panel instruments section" id="coverage-strip" style="grid-template-columns:repeat(5,minmax(0,1fr))"></section>
+
+<section class="section grid g-7-5">
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Reliability by hour</div><div class="panel-title">Median trip: expected vs conservative, with observed outcomes</div>
+      <div class="panel-desc">Lines show the median across June trips at each pickup hour. The amber dotted line (right axis) is the mean P90/P50 ratio.</div></div></div>
+    <div class="panel-body"><div id="by-hour" class="chart lg"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <div><div class="kicker">Hour × weekday</div><div class="panel-title">When is travel time least predictable?</div></div>
+      <div class="seg" id="hw-seg"><button data-value="uncertainty_ratio" class="active">P90/P50</button><button data-value="rmsle">RMSLE</button><button data-value="coverage_90">P90 cov.</button></div>
+    </div>
+    <div class="panel-body"><div id="hw-heat" class="chart lg"></div></div>
+  </div>
+</section>
+
+<section class="section grid g-3">
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Calibration</div><div class="panel-title">Empirical coverage per quantile</div>
+      <div class="panel-desc">Share of June trips at or below each quantile, before and after conformal adjustment.</div></div></div>
+    <div class="panel-body"><div id="coverage-chart" class="chart md"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">By trip distance</div><div class="panel-title">Error and spread by distance band</div></div></div>
+    <div class="panel-body"><div id="by-distance" class="chart md"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">By weekday</div><div class="panel-title">Error and spread by day</div></div></div>
+    <div class="panel-body"><div id="by-weekday" class="chart md"></div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2>Routes with the widest forecast spread</h2><p class="muted" id="routes-sub"></p></div></div>
+  <div class="grid g-7-5">
+    <div class="panel map-panel">
+      <div class="panel-body flush"><div class="map-wrap"><div id="routes-map" class="map-canvas"></div>
+        <div class="overlay bl legend"><div class="legend-title">P90 / P50 ratio</div><div class="legend-sub">Least reliable H3 routes in June (≥ minimum trips)</div>
+          <div class="legend-bar" style="background:linear-gradient(90deg,var(--amber),var(--rose))"></div><div class="legend-scale"><span>lower</span><span>higher</span></div></div>
+      </div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Route table</div><div class="panel-title">Buffer needed beyond the median</div></div></div>
+      <div class="panel-body"><div class="table-wrap scroll-y" style="max-height:560px"><table class="data" id="routes-table"></table></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section grid g-3">
+  <div class="panel"><div class="panel-head"><div><div class="kicker">Pickup zones</div><div class="panel-title">Least reliable (P90/P50)</div></div></div>
+    <div class="panel-body"><div class="table-wrap"><table class="data" id="z-unrel"></table></div></div></div>
+  <div class="panel"><div class="panel-head"><div><div class="kicker">Pickup zones</div><div class="panel-title">Highest observed error</div></div></div>
+    <div class="panel-body"><div class="table-wrap"><table class="data" id="z-err"></table></div></div></div>
+  <div class="panel"><div class="panel-head"><div><div class="kicker">Drop-off zones</div><div class="panel-title">Highest observed error</div></div></div>
+    <div class="panel-body"><div class="table-wrap"><table class="data" id="z-derr"></table></div></div></div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div><h2>Decision support: conservative ETA planning <span class="tag sim" style="vertical-align:middle;margin-left:6px">Simulation</span></h2>
+      <p class="muted" id="sim-label"></p></div>
+  </div>
+  <div class="grid g-7-5">
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Policies · June replay</div><div class="panel-title">On-time rate vs padding</div>
+        <div class="panel-desc">A quote is on time if the recorded duration ≤ quoted duration. Uniform buffers are fitted on May to hit the same targets as the calibrated quantiles.</div></div></div>
+      <div class="panel-body"><div class="table-wrap"><table class="data" id="sim-table"></table></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><div class="kicker">Where buffers go</div><div class="panel-title">P90 vs uniform buffer by distance</div>
+        <div class="panel-desc">Bars: average buffer minutes over the point estimate. Lines: on-time rate.</div></div></div>
+      <div class="panel-body"><div id="sim-distance" class="chart lg"></div></div>
+    </div>
+  </div>
+  <div class="callout warn" style="margin-top:20px"><h4>Assumptions</h4><ul class="clean" id="sim-assumptions"></ul></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reliability.js') }}"></script>
+{% endblock %}

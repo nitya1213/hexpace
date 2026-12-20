@@ -1,0 +1,68 @@
+{% from "_icons.html" import icon, brand_mark %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Mobility Intelligence{% endblock %} · Marketplace Mobility Intelligence</title>
+  <meta name="description" content="Urban mobility intelligence: predictive trip-duration modeling, geospatial zone discovery and travel-time reliability on NYC taxi data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#060a13">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3l15 8.7v17.5L20 37 5 28.2V11.7z' fill='%230c1424' stroke='%232dd4bf' stroke-width='2'/%3E%3Ccircle cx='20' cy='20' r='4' fill='%232dd4bf'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('pages.overview') }}">
+      {{ brand_mark() }}
+      <div class="brand-name">Mobility Intelligence<small>Marketplace · NYC</small></div>
+    </a>
+    <div class="nav-label">Command center</div>
+    <nav class="nav">
+      {% for item in nav %}
+      <a href="{{ url_for(item.endpoint) }}" class="{{ 'active' if active == item.key else '' }}">
+        {{ icon(item.icon) }}<span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch colour theme">
+        <span class="tt-label">Dark theme</span>
+        <span class="tt-track" aria-hidden="true">
+          <span class="tt-moon"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg></span>
+          <span class="tt-sun"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></span>
+        </span>
+      </button>
+      {% if artifacts_ready and card %}
+      <div class="status-line"><span class="dot"></span>Models online</div>
+      <div class="meta-row"><span>Model</span><b>{{ card.point_model.name }}</b></div>
+      <div class="meta-row"><span>Artifact</span><b title="{{ version }}">{{ version[:16] }}</b></div>
+      <div class="meta-row"><span>Data window</span><b>Jan–Jun 2016</b></div>
+      <div class="meta-row"><span>History as of</span><b>{{ card.history_snapshot_as_of }}</b></div>
+      <div class="meta-row"><span>H3 res</span><b>r{{ card.h3.cell_resolution }} · zones r{{ card.h3.zone_resolution }}</b></div>
+      {% else %}
+      <div class="status-line"><span class="dot warn"></span>Setup required</div>
+      <div class="meta-row"><span>Artifacts</span><b>not trained</b></div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+
+{% if artifacts_ready %}
+<script src="{{ url_for('static', filename='vendor/plotly.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}"></script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

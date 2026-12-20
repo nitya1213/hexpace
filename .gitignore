@@ -1,0 +1,27 @@
+# Environment
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+
+# Data (Kaggle terms: download it yourself, see README)
+data/raw/
+data/external/
+data/processed/
+data/features/
+*.zip
+
+# Trained artifacts: only the published version (artifacts/LATEST) is committed.
+# A new `python run.py pipeline` run writes artifacts/<kind>/<new version>/; commit it
+# deliberately and remove the old version.
+
+# Logs, local helper scripts and throwaway output
+logs/
+
+# Generated documentation (Doxygen)
+docs/api/

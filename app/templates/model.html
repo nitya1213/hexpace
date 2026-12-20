@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Model Insights{% endblock %}
+{% block content %}
+<header class="page-head fade-in">
+  <div>
+    <div class="eyebrow">Model Insights</div>
+    <h1 class="page-title">From a mean baseline to a calibrated, explainable model</h1>
+    <p class="page-sub">Every modeling decision was made on the May validation month. June was scored once, after
+      all choices were frozen. Below: the progression, the experiments behind each decision, residual behaviour,
+      SHAP explanations and the leakage audit.</p>
+  </div>
+  <div class="head-chips">
+    <span class="chip accent">Selected <b>{{ card.point_model.name }}</b></span>
+    <span class="chip">Trees <b>{{ card.point_model.n_estimators }}</b></span>
+    <span class="chip">Target <b>{{ card.point_model.target_transform }}</b></span>
+  </div>
+</header>
+
+<section class="panel fade-in">
+  <div class="panel-head"><div><div class="kicker">Validation design</div><div class="panel-title">Time-aware splits (by pickup date)</div>
+    <div class="panel-desc">Warm-up rows are excluded because their 28-day history features are immature. Boosted models choose tree counts on the early-stopping slice, so May stays clean for selection.</div></div></div>
+  <div class="panel-body">
+    <div class="timeline" id="timeline"></div>
+    <div class="table-wrap"><table class="data" id="final-metrics"></table></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">“June · all input-valid” keeps trips removed by the label-quality rules (e.g. 24h meter-left-running records). They are unpredictable from pickup-time information and dominate RMSE, which is why both views are reported.</p>
+  </div>
+</section>
+
+<section class="section grid g-7-5">
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Model progression</div><div class="panel-title">Validation RMSLE by model and stage</div></div></div>
+    <div class="panel-body"><div id="progression" class="chart lg"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Comparison table</div><div class="panel-title">May 2016 validation metrics</div></div></div>
+    <div class="panel-body"><div class="table-wrap scroll-y" style="max-height:400px"><table class="data" id="comparison"></table></div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2>Experiments behind each decision</h2><p class="muted">Each answered on May; none touched June.</p></div></div>
+  <div class="grid g-3">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">H3 resolution</div><div class="panel-title">Feature grid granularity</div><div class="panel-desc" id="res-desc"></div></div></div>
+      <div class="panel-body"><div id="res-chart" class="chart md"></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Validation strategy</div><div class="panel-title">Random vs temporal split</div><div class="panel-desc" id="split-desc"></div></div></div>
+      <div class="panel-body"><div id="split-chart" class="chart md"></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Rolling-origin backtest</div><div class="panel-title">Time-series cross-validation</div><div class="panel-desc">Train on the months before M (random sample of up to 500k trips), evaluate on all of M; selected recipe, fixed tree count.</div></div></div>
+      <div class="panel-body"><div id="backtest-chart" class="chart md"></div></div></div>
+  </div>
+  <div class="grid g-2" style="margin-top:20px">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Target transform</div><div class="panel-title">Raw seconds vs log1p(seconds)</div><div class="panel-desc">Trip duration is right-skewed; the log target optimises relative error. Same features, same recipe.</div></div></div>
+      <div class="panel-body"><div class="table-wrap"><table class="data" id="target-table"></table></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Hyperparameter search</div><div class="panel-title">Random search trials (lr = 0.1, May RMSLE)</div></div>
+      <div class="seg" id="tune-seg"><button data-value="lightgbm" class="active">LightGBM</button><button data-value="xgboost">XGBoost</button></div></div>
+      <div class="panel-body"><div class="table-wrap scroll-y" style="max-height:300px"><table class="data" id="tune-table"></table></div></div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2>Residual analysis · June holdout</h2><p class="muted">Where does the model systematically over- or under-predict?</p></div></div>
+  <div class="grid g-2">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Error distribution</div><div class="panel-title">log(predicted / actual)</div><div class="panel-desc" id="err-desc"></div></div></div>
+      <div class="panel-body"><div id="err-hist" class="chart md"></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Calibration</div><div class="panel-title">Predicted vs actual (ventiles)</div><div class="panel-desc">Band: actual inter-quartile range within each prediction ventile.</div></div></div>
+      <div class="panel-body"><div id="calib" class="chart md"></div></div></div>
+  </div>
+  <div class="grid g-2" style="margin-top:20px">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Bias by distance</div><div class="panel-title">Systematic over/under-prediction</div></div></div>
+      <div class="panel-body"><div id="bias-dist" class="chart sm"></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Bias by hour</div><div class="panel-title">Systematic over/under-prediction</div></div></div>
+      <div class="panel-body"><div id="bias-hour" class="chart sm"></div></div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2>Model intelligence · SHAP</h2><p class="muted">TreeSHAP on 5,000 June trips. Values are in log1p-seconds; additivity verified to <span id="additivity"></span>.</p></div></div>
+  <div class="grid g-2">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Global importance</div><div class="panel-title">Mean |SHAP| vs split-gain share</div>
+      <div class="panel-desc">Gain measures how much a feature reduced training loss; SHAP measures how much it moves predictions. They need not agree.</div></div></div>
+      <div class="panel-body"><div id="importance" class="chart xl"></div></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Beeswarm</div><div class="panel-title">Direction and spread of contributions</div>
+      <div class="panel-desc">Each dot is a trip; colour is the feature value (blue low → rose high).</div></div></div>
+      <div class="panel-body"><div id="beeswarm" class="chart xl"></div></div></div>
+  </div>
+  <div class="panel" style="margin-top:20px">
+    <div class="panel-head">
+      <div><div class="kicker">Local explanation</div><div class="panel-title">Inspect a real June trip</div><div class="panel-desc" id="local-desc"></div></div>
+      <select class="input" id="example-select" style="width:auto;max-width:520px;padding:8px 10px;font-size:12px"></select>
+    </div>
+    <div class="panel-body grid g-7-5" style="align-items:start">
+      <div id="local-waterfall" class="chart xl"></div>
+      <div class="table-wrap scroll-y" style="max-height:480px"><table class="data" id="local-table"></table></div>
+    </div>
+  </div>
+  <div class="grid g-3" style="margin-top:20px">
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Static artifact</div><div class="panel-title">SHAP summary plot</div></div></div><div class="panel-body"><img class="figure-img" src="{{ url_for('pages.figure', name='summary') }}" alt="SHAP summary plot"></div></div>
+    <div class="panel"><div class="panel-head"><div><div class="kicker">Static artifact</div><div class="panel-title">SHAP waterfall (example)</div></div></div><div class="panel-body"><img class="figure-img" src="{{ url_for('pages.figure', name='waterfall') }}" alt="SHAP waterfall"></div></div>
+    <div class="callout accent"><h4>Contribution ≠ causation</h4>
+      <p>SHAP attributes a prediction to the model's inputs. Correlated features (distance, grid distance, route history)
+        share credit arbitrarily, and the model never observed interventions. “Distance increases the prediction”
+        is a statement about the model, not proof that a policy changing distance would change real travel time.</p>
+      <h4 style="margin-top:12px">Feature groups</h4><div id="groups"></div></div>
+  </div>
+</section>
+
+<section class="section grid g-2">
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Leakage audit</div><div class="panel-title">Automated checks run on every pipeline execution</div></div></div>
+    <div class="panel-body"><div class="checks" id="checks"></div></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><div class="kicker">Feature lineage</div><div class="panel-title">Every feature, its source and availability</div></div></div>
+    <div class="panel-body"><div class="table-wrap scroll-y" style="max-height:440px"><table class="data" id="lineage"></table></div></div>
+  </div>
+</section>
+
+<section class="section panel">
+  <div class="panel-head"><div><div class="kicker">Limitations</div><div class="panel-title">What this model cannot know</div></div></div>
+  <div class="panel-body">
+    <ul class="clean">
+      <li>No live traffic, weather, incidents, road closures or the route actually driven — the model sees only straight-line geometry, time and recent zone history.</li>
+      <li>Six months of 2016 data: no seasonality beyond Jan–Jun, and the network has changed since (congestion pricing, ride-hail growth).</li>
+      <li>Kaggle's sample is a subset of TLC records; zones with few trips get smoothed toward the citywide prior.</li>
+      <li>The log target optimises relative error, so mean predictions sit slightly below mean actuals (negative bias in seconds) — a deliberate trade-off reported above.</li>
+      <li>Validation months are adjacent in time; performance on later years would likely degrade without retraining.</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/explain.js') }}"></script>
+<script src="{{ url_for('static', filename='js/model.js') }}"></script>
+{% endblock %}
