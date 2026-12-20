@@ -113,9 +113,7 @@ matplotlib-inline==0.2.2
 mistune==3.4.0
     # via nbconvert
 narwhals==2.31.0
-    # via
-    #   lightgbm
-    #   plotly
+    # via lightgbm
 nbclient==0.11.0
     # via nbconvert
 nbconvert==7.17.2
@@ -150,7 +148,6 @@ packaging==26.4
     #   ipykernel
     #   matplotlib
     #   nbconvert
-    #   plotly
     #   pyogrio
     #   pytest
     #   shap
@@ -169,8 +166,6 @@ pillow==13.0.0
     # via matplotlib
 platformdirs==4.16.0
     # via jupyter-core
-plotly==7.2.0
-    # via -r requirements.in
 pluggy==1.7.0
     # via pytest
 prompt-toolkit==3.0.53
@@ -181,8 +176,6 @@ ptyprocess==0.7.0 ; sys_platform != 'emscripten' and sys_platform != 'win32'
     # via pexpect
 pure-eval==0.2.4
     # via stack-data
-pyarrow==26.0.1
-    # via -r requirements.in
 pycparser==3.12 ; implementation_name == 'pypy'
     # via cffi
 pygments==2.21.0
